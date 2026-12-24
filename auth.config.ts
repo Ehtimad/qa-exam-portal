@@ -21,7 +21,8 @@ export const authConfig = {
         (path.startsWith("/dashboard") ||
           path.startsWith("/exam") ||
           path.startsWith("/results") ||
-          path.startsWith("/profile")) &&
+          path.startsWith("/profile") ||
+          path.startsWith("/help")) &&
         !isLoggedIn
       ) {
         return Response.redirect(new URL("/auth/signin", nextUrl));

@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { examAttempts, users } from "@/lib/schema";
+import { examAttempts, exams, users } from "@/lib/schema";
 import { eq, sql } from "drizzle-orm";
-import { jsPDF } from "jspdf";
+import { newPdf, SANS } from "@/lib/pdf/doc";
+import { fmtDateTime } from "@/lib/format";
 import autoTable from "jspdf-autotable";
 import { canExportResults } from "@/lib/rbac";
 
@@ -24,17 +25,21 @@ export async function GET() {
       userName: users.name,
       userEmail: users.email,
       userGroup: users.groupName,
+      examTitle: exams.title,
     })
     .from(examAttempts)
     .leftJoin(users, eq(examAttempts.userId, users.id))
+    .leftJoin(exams, eq(examAttempts.examId, exams.id))
     .orderBy(sql`${examAttempts.completedAt} DESC`);
 
-  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const doc = newPdf("landscape");
 
+  doc.setFont(SANS, "bold");
   doc.setFontSize(16);
   doc.text("İmtahan Nəticələri", 14, 16);
+  doc.setFont(SANS, "normal");
   doc.setFontSize(10);
-  doc.text(`Hazırlanma tarixi: ${new Date().toLocaleString("az-AZ")}`, 14, 23);
+  doc.text(`Hazırlanma tarixi: ${fmtDateTime(new Date())}`, 14, 23);
 
   const rows = results.map((r, i) => {
     const pct = Math.round((r.score / r.maxScore) * 100);
@@ -43,43 +48,41 @@ export async function GET() {
       i + 1,
       r.userName ?? "–",
       r.userEmail ?? "–",
+      r.examTitle ?? "–",
       r.userGroup ?? "–",
       `${r.score}/${r.maxScore}`,
       `${pct}%`,
       `${r.correctAnswers}/${r.totalQuestions}`,
       dur,
       pct >= 70 ? "Keçdi" : "Kəsildi",
-      new Date(r.completedAt).toLocaleString("az-AZ"),
+      fmtDateTime(r.completedAt),
     ];
   });
 
   autoTable(doc, {
     startY: 28,
-    head: [["#", "Ad Soyad", "E-poçt", "Qrup", "Bal", "Faiz", "Düzgün", "Müddət", "Nəticə", "Tarix"]],
+    head: [["#", "Ad Soyad", "E-poçt", "İmtahan", "Qrup", "Bal", "Faiz", "Düzgün", "Müddət", "Nəticə", "Tarix"]],
     body: rows,
-    styles: { fontSize: 8, cellPadding: 2 },
-    headStyles: { fillColor: [37, 99, 235], textColor: 255, fontStyle: "bold" },
+    styles: { font: SANS, fontSize: 8, cellPadding: 2 },
+    headStyles: { fillColor: [23, 37, 84], textColor: 255, fontStyle: "bold" },
     alternateRowStyles: { fillColor: [248, 250, 252] },
     columnStyles: {
       0: { cellWidth: 8 },
-      1: { cellWidth: 30 },
-      2: { cellWidth: 45 },
-      3: { cellWidth: 20 },
-      4: { cellWidth: 20 },
-      5: { cellWidth: 14 },
-      6: { cellWidth: 16 },
-      7: { cellWidth: 16 },
-      8: { cellWidth: 16 },
-      9: { cellWidth: 28 },
+      1: { cellWidth: 34 },
+      2: { cellWidth: 44 },
+      3: { cellWidth: 34 },
+      4: { cellWidth: 22 },
+      5: { cellWidth: 20 },
+      6: { cellWidth: 13 },
+      7: { cellWidth: 15 },
+      8: { cellWidth: 20 },
+      9: { cellWidth: 16 },
+      10: { cellWidth: 28 },
     },
-    didDrawCell: (data) => {
-      if (data.column.index === 8 && data.section === "body") {
-        const val = String(data.cell.raw);
-        if (val === "Keçdi") {
-          doc.setTextColor(22, 163, 74);
-        } else {
-          doc.setTextColor(220, 38, 38);
-        }
+    didParseCell: (data) => {
+      if (data.column.index === 9 && data.section === "body") {
+        data.cell.styles.textColor = String(data.cell.raw) === "Keçdi" ? [22, 163, 74] : [220, 38, 38];
+        data.cell.styles.fontStyle = "bold";
       }
     },
   });

@@ -1,0 +1,194 @@
+import {
+  canManageUsers, canViewStudents, canApproveStudents, canViewResults, canExportResults,
+  canManageQuestions, canUploadQuestions, canManageExams, canViewAnalytics, canManageGroups,
+  canManageMaterials, canSendNotifications, canManageAds, canGiveFeedback, canManageForms, isStaff,
+} from "./rbac";
+
+export interface GuideSection {
+  id: string;
+  title: string;
+  /** where it is in the menu */
+  where?: string;
+  steps: string[];
+  /** short warnings or tips */
+  notes?: string[];
+}
+
+type Rule = { show: (role: string) => boolean; section: GuideSection };
+
+const student = (r: string) => r === "student";
+
+// Each section appears only for the roles that can really do it (same checks as the app).
+const RULES: Rule[] = [
+  // ── student ─────────────────────────────────────────────────
+  { show: student, section: {
+    id: "start", title: "Qeydiyyat və giriş", where: "Ana səhifə → Qeydiyyat / Daxil ol",
+    steps: [
+      "«Qeydiyyat» səhifəsində ad soyad, e-poçt, şifrə yazın, qrupunuzu və müəlliminizi seçin.",
+      "Hesabınızı müəllim və ya admin təsdiqləyəndən sonra daxil ola bilərsiniz.",
+      "Daxil olanda Şəxsi Kabinet açılır: imtahanlar, nəticələr və menyu buradadır.",
+    ],
+    notes: ["Telefondan da istifadə etmək olar: menyu sağ yuxarıdakı ☰ düyməsindədir."],
+  } },
+  { show: student, section: {
+    id: "exams", title: "İmtahan vermək", where: "Kabinet → İmtahanlar",
+    steps: [
+      "Kabinetdə qrupunuz üçün açılmış bütün imtahanlar görünür. Hər birinin yanında sual sayı, vaxt limiti və (varsa) başlama/bitmə vaxtı yazılıb.",
+      "«İmtahana başla» düyməsini basın. Vaxt limiti varsa, sayğac yuxarıda görünür.",
+      "Sualları istənilən ardıcıllıqla cavablaya bilərsiniz: soldakı nömrələrə və ya «Növbəti / Əvvəlki» düymələrinə basın.",
+      "Bitirəndə «Bitir» düyməsini basın. Vaxt bitəndə imtahan özü təhvil verilir.",
+    ],
+    notes: [
+      "Hər imtahanı yalnız bir dəfə vermək olar.",
+      "Eyni anda bir yarımçıq imtahan ola bilər: əvvəlcə onu bitirin, sonra o birinə başlayın.",
+      "«Hələ başlamayıb» yazılırsa, imtahan vaxtı gələndə açılacaq.",
+      "Səhifə bağlansa, cavablar itmir: kabinetdən «Davam et» ilə qayıdın.",
+      "Başqa tab-a keçmək qeydə alınır və müəllim bunu görür.",
+    ],
+  } },
+  { show: student, section: {
+    id: "scoring", title: "Bal necə hesablanır",
+    steps: [
+      "Hər imtahan 100 bal üzərindən qiymətləndirilir. Hər sualın öz balı var: çətin sual daha çox bal gətirir.",
+      "Çox cavablı suallarda qismən bal verilə bilər: yanlış seçim düzgün seçimin balını azaldır.",
+      "70% və yuxarı nəticə «Keçdi» sayılır.",
+    ],
+  } },
+  { show: student, section: {
+    id: "results", title: "Nəticəyə baxmaq, PDF və sertifikat", where: "Kabinet → Keçmiş nəticələr → Detallı bax",
+    steps: [
+      "İmtahandan sonra hər sualda sizin cavabınız, düzgün cavab, aldığınız bal görünür.",
+      "Səhv cavablarda qısa izahat və mövzunun hansı mühazirədə olduğu yazılır: ətraflı öyrənmək üçün həmin dərsə baxın.",
+      "«Nəticəni PDF yüklə» düyməsi nəticəni fayl kimi yükləyir.",
+      "70% və yuxarı nəticədə «Sertifikat yüklə» düyməsi görünür. Sertifikatın altındakı link ilə onun əsl olduğunu hər kəs yoxlaya bilər.",
+    ],
+  } },
+  { show: student, section: {
+    id: "graded", title: "İmtahanlarım (fərdi imtahanlar)", where: "Menyu → İmtahanlarım",
+    steps: [
+      "Müəllim sizə fərdi imtahan təyin edibsə, burada görünür.",
+      "Açıq və kod suallarını müəllim özü yoxlayır, nəticə yoxlamadan sonra burada açılır.",
+    ],
+  } },
+  { show: student, section: {
+    id: "student-other", title: "Materiallar, sorğular, rəylər, mesajlar",
+    steps: [
+      "Materiallar: müəllimin paylaşdığı dərs materialları.",
+      "Sorğular: müəllimin sorğularına cavab verin.",
+      "Rəylər: müəlliminizə qiymət və şərh yazın, müəllimin sizə yazdığı rəyləri oxuyun.",
+      "Mesajlar: müəllim və adminlə yazışma. Bildirişlər zəng (🔔) işarəsindədir.",
+      "Məlumatlarım: adınızı, qrupunuzu və şifrənizi dəyişin.",
+    ],
+  } },
+
+  // ── staff ───────────────────────────────────────────────────
+  { show: (r) => isStaff(r), section: {
+    id: "panel", title: "Panelə giriş", where: "Daxil ol → Admin Panel",
+    steps: [
+      "Daxil olanda birbaşa panel açılır. Yuxarı sətirdə Mesajlar və Çıxış, altında bölmələr var.",
+      "Bölmələr rolunuza görə görünür: görmədiyiniz bölmə sizin rolunuza aid deyil.",
+    ],
+  } },
+  { show: canViewStudents, section: {
+    id: "users", title: "İstifadəçilər", where: "Panel → İstifadəçilər",
+    steps: [
+      "Tələbələri ada, qrupa, müəllimə və statusa görə axtarın.",
+      "Yeni qeydiyyatdan keçən tələbə «Gözləyir» statusunda olur.",
+    ],
+  } },
+  { show: canApproveStudents, section: {
+    id: "approve", title: "Tələbəni təsdiqləmək və bloklamaq", where: "Panel → İstifadəçilər",
+    steps: [
+      "«Gözləyir» statusundakı tələbənin yanında «Təsdiqlə» düyməsini basın: bundan sonra o, daxil ola bilər.",
+      "Lazım olsa «Blokla» ilə girişi bağlayın.",
+    ],
+    notes: ["Müəllim yalnız öz tələbələrini görür və idarə edir."],
+  } },
+  { show: canManageUsers, section: {
+    id: "users-admin", title: "İstifadəçiləri idarə etmək (admin)", where: "Panel → İstifadəçilər",
+    steps: [
+      "Tələbə və ya işçi yaradın, redaktə edin, rol təyin edin, şifrəsini dəyişin.",
+      "Silmə hesabı deaktiv edir: səbəb yazılır, nəticələr itmir.",
+      "«Giriş» düyməsi tələbənin kabinetini onun gözü ilə yeni tab-da açır («Admin görünüşü»).",
+      "Online: son 5 dəqiqədə aktiv olanlar. Fəaliyyət: kim nə etdiyinin jurnalı.",
+    ],
+  } },
+  { show: canManageQuestions, section: {
+    id: "questions", title: "Suallar", where: "Panel → Suallar",
+    steps: [
+      "«+ Sual əlavə et»: mətn, növ (tək / çox cavab), variantlar, düzgün cavab(lar), bal, kateqoriya.",
+      "İzahat: imtahandan sonra tələbəyə göstərilən qısa izah. Sonuna «(Mühazirə N)» yazın ki, tələbə dərsə baxsın.",
+      "Oxşar qrup: eyni qrupdakı suallardan bir tələbəyə yalnız biri düşür. Belə hər tələbə fərqli, amma bərabər çətinlikdə sual alır.",
+      "Sualları seçib «İmtahana əlavə et», «Kateqoriya dəyiş» və ya «Müəllimə təhkim et» edə bilərsiniz.",
+    ],
+  } },
+  { show: canUploadQuestions, section: {
+    id: "csv", title: "Sualları CSV ilə yükləmək", where: "Panel → Suallar → CSV İdxal",
+    steps: [
+      "«CSV Şablon» ilə nümunə faylı yükləyin, sualları ona doldurun.",
+      "«CSV İdxal» ilə faylı seçin. Mətni eyni olan sual yenilənir, yeni sual əlavə olunur: dublikat yaranmır.",
+    ],
+  } },
+  { show: canManageExams, section: {
+    id: "exam-create", title: "İmtahan yaratmaq", where: "Panel → İmtahanlar → + İmtahan əlavə et",
+    steps: [
+      "Başlıq yazın və qrup seçin (boş = bütün qruplar).",
+      "Vaxt limiti (dəqiqə) və hər tələbəyə düşən sual sayını yazın. Məsələn, 98 suallıq bazadan 30 sual: hər tələbəyə oxşar qruplardan 30 fərqli sual düşür.",
+      "Başlama və bitmə vaxtı: tələbə yalnız bu aralıqda başlaya bilər. Boş qalsa, dərhal açıqdır və limitsiz qalır.",
+      "«Aktiv» işarəsi imtahanı tələbələrə göstərir. «Sualları/Variantları qarışdır» hər tələbəyə fərqli ardıcıllıq verir.",
+      "«Suallar» düyməsi ilə imtahana sual əlavə edin və ya çıxarın.",
+    ],
+    notes: [
+      "Bir qrupa bir neçə imtahan qoymaq olar: eyni və ya fərqli mövzudan, eyni və ya fərqli vaxtda.",
+      "Hər tələbə hər imtahanı bir dəfə verir. Bal həmişə 100 üzərindən hesablanır.",
+    ],
+  } },
+  { show: canViewResults, section: {
+    id: "staff-results", title: "Nəticələr", where: "Panel → Nəticələr",
+    steps: [
+      "Nəticələri ada, qrupa, imtahana və keçdi/kəsildi statusuna görə süzün.",
+      "«Detallı» hər sualda tələbənin cavabını, düzgün cavabı və balı göstərir. Oradan nəticə PDF-ini və sertifikatı yükləmək olar.",
+      "«Sil» nəticəni silir: tələbə həmin imtahanı yenidən verə bilər.",
+    ],
+  } },
+  { show: canExportResults, section: {
+    id: "export", title: "Hesabat yükləmək", where: "Panel → Nəticələr",
+    steps: ["«Excel Export» və «PDF Export» bütün nəticələri bir fayla çıxarır."],
+  } },
+  { show: canViewAnalytics, section: {
+    id: "analytics", title: "Analitika", where: "Panel → Analitika",
+    steps: ["İstifadəçi statistikası, aktiv və online istifadəçilər, son 30 günün fəaliyyəti."],
+  } },
+  { show: canManageGroups, section: {
+    id: "groups", title: "Qruplar", where: "Panel → Qruplar",
+    steps: ["Yeni qrup yaradın, adını dəyişin, hər qrupda neçə tələbə olduğuna baxın."],
+  } },
+  { show: canManageMaterials, section: {
+    id: "materials", title: "Materiallar", where: "Panel → Materiallar",
+    steps: ["Material əlavə edin, qrup seçin (boş = hamı) və göstərilmə tarixlərini qoyun."],
+  } },
+  { show: canSendNotifications, section: {
+    id: "notify", title: "Bildirişlər", where: "Panel → Bildirişlər",
+    steps: ["Bildirişi hamıya, bir qrupa və ya bir istifadəçiyə göndərin. Tələbə onu 🔔 işarəsində görür."],
+  } },
+  { show: canManageAds, section: {
+    id: "ads", title: "Elanlar", where: "Panel → Elanlar",
+    steps: ["Kabinetin yuxarısında görünən elanı yaradın, hədəf rolu seçin, aktiv/deaktiv edin."],
+  } },
+  { show: canManageForms, section: {
+    id: "forms", title: "Sorğular", where: "Panel → Sorğular",
+    steps: ["Tək seçimli, çox seçimli və ya açıq suallı sorğu yaradın. Cavablara burada baxın."],
+  } },
+  { show: (r) => isStaff(r) && canGiveFeedback(r), section: {
+    id: "feedback", title: "Rəylər", where: "Panel → Rəylər",
+    steps: ["Tələbələrin rəyləri və orta qiymət burada görünür."],
+  } },
+  { show: (r) => isStaff(r), section: {
+    id: "messages", title: "Mesajlar", where: "Yuxarı sətir → Mesajlar",
+    steps: ["Soldan istifadəçi seçib yazışın. Oxunmamış mesajların sayı menyuda görünür."],
+  } },
+];
+
+export function guideFor(role: string): GuideSection[] {
+  return RULES.filter((r) => r.show(role)).map((r) => r.section);
+}

@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { examAttempts, users } from "./schema";
+import { examAttempts, exams, users } from "./schema";
 import { eq } from "drizzle-orm";
 import { canExportResults } from "./rbac";
 
@@ -10,9 +10,10 @@ type Sess = { user: { id: string; role: string; name?: string | null } };
 // Returns the attempt together with the student's name (not the viewer's).
 export async function getAttemptForPdf(id: string, session: Sess) {
   const [row] = await db
-    .select({ attempt: examAttempts, studentName: users.name, groupName: users.groupName, teacherId: users.teacherId })
+    .select({ attempt: examAttempts, studentName: users.name, groupName: users.groupName, teacherId: users.teacherId, examTitle: exams.title })
     .from(examAttempts)
     .leftJoin(users, eq(examAttempts.userId, users.id))
+    .leftJoin(exams, eq(examAttempts.examId, exams.id))
     .where(eq(examAttempts.id, id))
     .limit(1);
   if (!row) return null;
@@ -22,5 +23,10 @@ export async function getAttemptForPdf(id: string, session: Sess) {
   const isOwnTeacher = session.user.role === "teacher" && row.teacherId === session.user.id;
   if (!isOwner && !isStaffViewer && !isOwnTeacher) return null;
 
-  return { attempt: row.attempt, studentName: row.studentName, groupName: row.groupName };
+  return {
+    attempt: row.attempt, studentName: row.studentName, groupName: row.groupName,
+    examTitle: row.examTitle,
+    // the student sees what the result page shows them; staff sees everything
+    viewer: (isOwner && !isStaffViewer && !isOwnTeacher ? "student" : "staff") as "student" | "staff",
+  };
 }

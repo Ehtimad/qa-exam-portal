@@ -1,4 +1,4 @@
-# QA Exam Portal — Tam Sənədləşmə (v19)
+# QA Exam Portal — Tam Sənədləşmə (v20)
 
 > **Canlı:** https://exam-portal-nine-azure.vercel.app  
 > **Repo:** GitHub — Ehtimad/qa-exam-portal  
@@ -7,6 +7,12 @@
 ---
 
 ## Changelog
+
+### v20 (2026-12-24) — PDF-lər və təlimat
+- Nəticə PDF-i, sertifikat və admin «PDF Export» yeni şriftlə (Source Sans Pro, Noto Serif; `lib/pdf/`) çəkilir: ə, ı, ş, ğ, İ artıq qırılmır.
+- Nəticə PDF-i: başlıq, xülasə kartları, keçid həddi xətti, hər sual ayrıca blokda (cavab, düzgün cavab, bal, izahat), səhifə nömrələri.
+- Sertifikat yeni dizaynda; imtahanın adı yazılır, yoxlama linki kliklənir.
+- Təlimat səhifəsi: tələbə `/help`, panel `/admin/help`. Hər rol yalnız öz icazələrinə uyğun bölmələri görür (`lib/guide.ts`, `lib/rbac.ts` ilə eyni yoxlamalar). Admin başqa rolların təlimatına da baxa bilər.
 
 ### v19 (2026-12-24) — Bir qrupa bir neçə imtahan
 - Bir qrupda eyni anda və ya fərqli vaxtlarda bir neçə klassik imtahan aktiv ola bilər. Tələbə **hər imtahanı bir dəfə** verir (əvvəl ümumiyyətlə bir cəhd var idi).

@@ -41,6 +41,7 @@ export default async function AdminNav({ current }: { current?: string }) {
             {role === "teacher" ? "Müəllim Paneli" : "Admin Panel"}
           </Link>
           <div className="flex items-center gap-3">
+            <Link href="/admin/help" className="text-sm font-medium text-gray-600 hover:text-gray-900">Təlimat</Link>
             <NavBadges
               userId={session.user.id}
               msgHref="/messages"

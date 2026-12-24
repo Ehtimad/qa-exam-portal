@@ -16,6 +16,7 @@ const LINKS = [
   { href: "/dashboard/materials", label: "Materiallar" },
   { href: "/dashboard/surveys", label: "Sorğular" },
   { href: "/dashboard/feedback", label: "Rəylər" },
+  { href: "/help", label: "Təlimat" },
 ];
 
 /**
