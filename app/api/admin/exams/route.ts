@@ -20,6 +20,7 @@ const examSchema = z.object({
   shuffleQuestions: z.boolean().optional(),
   shuffleOptions: z.boolean().optional(),
   questionIds: z.array(z.number().int().positive()).optional(),
+  kind: z.enum(["classic", "graded"]).optional(),
 });
 
 export async function GET() {
@@ -37,6 +38,7 @@ export async function GET() {
     isActive:         exams.isActive,
     shuffleQuestions: exams.shuffleQuestions,
     shuffleOptions:   exams.shuffleOptions,
+    kind:             exams.kind,
     createdAt:        exams.createdAt,
     groupName:        groups.name,
   })
@@ -66,7 +68,7 @@ export async function POST(req: NextRequest) {
   const parsed = examSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Məlumatlar düzgün deyil" }, { status: 400 });
 
-  const { title, groupId, timeLimitMinutes, isActive = false, shuffleQuestions = true, shuffleOptions = true, questionIds = [] } = parsed.data;
+  const { title, groupId, timeLimitMinutes, isActive = false, shuffleQuestions = true, shuffleOptions = true, questionIds = [], kind = "classic" } = parsed.data;
   const isTeacher = session.user.role === "teacher";
 
   const [exam] = await db.insert(exams).values({
@@ -78,6 +80,7 @@ export async function POST(req: NextRequest) {
     isActive,
     shuffleQuestions,
     shuffleOptions,
+    kind,
   }).returning();
 
   if (questionIds.length > 0) {

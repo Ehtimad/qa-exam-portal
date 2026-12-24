@@ -14,6 +14,7 @@ export default async function AdminExamDetailPage({ params }: { params: Promise<
 
   const [exam] = await db.select().from(exams).where(eq(exams.id, id)).limit(1);
   if (!exam) notFound();
+  if (exam.kind === "graded") redirect(`/admin/exams/${id}/graded`);
 
   const eqRows = await db.select({ questionId: examQuestions.questionId })
     .from(examQuestions).where(eq(examQuestions.examId, id));

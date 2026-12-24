@@ -1,12 +1,45 @@
-# QA Exam Portal — Tam Sənədləşmə (v15)
+# QA Exam Portal — Tam Sənədləşmə (v16)
 
 > **Canlı:** https://exam-portal-nine-azure.vercel.app  
 > **Repo:** GitHub — Ehtimad/qa-exam-portal  
-> **Son versiya:** v15 — Müəllim təyin etmə, 3-yollu qeydiyyat, Brute-force qorunması
+> **Son versiya:** v16 — Fərdi icazəli imtahanlar (açıq + kod sualları, qismən bal, səviyyə, email)
 
 ---
 
 ## Changelog
+
+### v16 (2026-12-24) — Fərdi icazəli imtahanlar («graded»)
+Köhnə ISTQB axını (`/exam`, `exams.kind = 'classic'`) olduğu kimi qalır. Yeni növ ayrıca işləyir.
+
+**Admin/müəllim: «İmtahanlar» → «+ İmtahan Əlavə Et» → Növ: «Fərdi icazə · açıq suallar»**, sonra «Suallar · Giriş · Nəticələr»:
+- **Suallar və cavablar:** JSON faylı yüklənir (suallar, cavab açarı, açıq suallar üçün meyarlar və model cavab). Cavab açarı yalnız bu səhifədə görünür; tələbəyə gedən heç bir cavabda yoxdur. Tələbə başlayandan sonra suallar dəyişdirilə bilmir (əvvəl cəhd silinməlidir).
+- **Giriş icazəsi:** hər tələbəyə `İcazə yoxdur / Yalnız baxış / Yaza bilər`. İcazəsiz tələbə imtahanı nə siyahıda, nə linklə görür. Müəllim yalnız öz tələbələrinə icazə verə bilir.
+- **Nəticələr:** status, vaxt, bölmə balları, cəmi, %, səviyyə, anti-cheat hadisələri. Sətrə basanda cavablar, meyarlara uyğunluq, avtomatik təklif, əl ilə yekun bal, müəllim qeydi və «Cəhdi sil» açılır. CSV export.
+- **Nəticəni göndərmək yalnız admin əli ilə olur:** «portalda göstər» və ya «email göndər». Avtomatik heç nə getmir. Yoxlanmamış açıq cavabı olan tələbəyə göndərilmir.
+
+**Qiymətləndirmə:**
+- Tək seçim: düz = tam bal.
+- Çox seçim: `max(0, düz − səhv) / düzlərin sayı × bal`.
+- Açıq və kod sualları: meyarların çəkisinə görə qismən bal (0.5-ə yuvarlanır). Bu yalnız təklifdir; müəllim təsdiqləyir və ya dəyişir.
+- Səviyyə: 85%+ Strong Junior · 70–84% Junior · 50–69% Intern · <50% Hazır deyil.
+
+**Tələbə (`/exams`):** yalnız icazəsi olan imtahanlar görünür.
+- Vaxt serverdə saxlanır (refresh dayandırmır) və taymer həmişə yuxarıda görünür.
+- Suallar hər tələbədə bölmə daxilində, variantlar da qarışıq düzülür.
+- Cavablar avtomatik saxlanır. Vaxt bitəndə imtahan özü təhvil verilir.
+
+**Qoruma (brauzer səviyyəsində, 100% deyil):**
+- Bloklanır: mətn seçimi, kopyalama, sağ klik, çap, Ctrl/Cmd+S/P/U, devtools qısayolları.
+- Paste: adi cavablara bloklanır; kod cavablarına icazəlidir, amma hər paste sayılır.
+- Tab/pəncərə dəyişəndə və screenshot qısayolunda suallar gizlənir, hadisə müəllimə göstərilir.
+- Ekranda tələbənin emaili su nişanı kimi görünür.
+- Telefonla şəkil çəkməyi heç bir sayt bloklaya bilməz; su nişanı və hadisə sayğacları bunun üçündür.
+
+**Yeni cədvəllər:** `exam_items`, `exam_sections`, `exam_access`, `exam_runs`; `exams.kind`. Hamısı `init-db` ilə avtomatik yaranır (additive, `IF NOT EXISTS`).
+
+**Yeni mühit dəyişənləri (yalnız email üçün; olmasa email düyməsi deaktivdir):**
+`SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER=<gmail>`, `SMTP_PASS=<Gmail App Password>`, `MAIL_FROM="QA Exam <gmail>"`.
+Lokal test: `MAIL_TRANSPORT=json` (email göndərilmir, server loguna yazılır). `DB_DRIVER=pg` lokal Postgres üçündür; Vercel-də qoyulmur.
 
 ### v15 (2026-05-05)
 - **3-yollu qeydiyyat:** "Tələbə / Müəllim / Digər" seçim düymələri. Müəllim qeydiyyatı zamanı qrup seçimi tələb olunmur; admin təsdiqi gözlənilir.

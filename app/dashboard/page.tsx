@@ -17,6 +17,7 @@ async function getDynamicMaxScore(groupId: string | null | undefined): Promise<n
       .from(exams)
       .where(and(
         eq(exams.isActive, true),
+        eq(exams.kind, "classic"),
         or(
           groupId ? eq(exams.groupId, groupId) : isNull(exams.groupId),
           isNull(exams.groupId)
@@ -83,6 +84,7 @@ export default async function DashboardPage() {
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <Link href="/dashboard" className="font-semibold text-gray-900">QA Exam Portal</Link>
           <div className="flex items-center gap-3">
+            <Link href="/exams" className="text-sm text-gray-600 hover:text-gray-900 font-medium">İmtahanlarım</Link>
             <Link href="/dashboard/materials" className="text-sm text-gray-600 hover:text-gray-900 font-medium">Materiallar</Link>
             <Link href="/dashboard/surveys" className="text-sm text-gray-600 hover:text-gray-900 font-medium">Sorğular</Link>
             <Link href="/dashboard/feedback" className="text-sm text-gray-600 hover:text-gray-900 font-medium">Rəylər</Link>

@@ -47,6 +47,7 @@ export default async function ExamPage() {
       .from(exams)
       .where(and(
         eq(exams.isActive, true),
+        eq(exams.kind, "classic"), // graded exams use /exams/[id] with per-student access
         or(eq(exams.groupId, groupId ?? "___no_match___"), isNull(exams.groupId))
       ));
 

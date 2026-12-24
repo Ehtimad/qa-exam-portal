@@ -97,6 +97,8 @@ export const exams = pgTable("exams", {
   shuffleOptions:   boolean("shuffle_options").notNull().default(true),
   targetType:       text("target_type").notNull().default("all"),
   // "all" | "student" | "non-student"
+  kind:             text("kind").notNull().default("classic"),
+  // "classic" = old group-based test flow | "graded" = per-student access, open questions, manual grading
   deletedAt:        timestamp("deleted_at"),
   createdAt:        timestamp("created_at").notNull().defaultNow(),
 });
@@ -248,6 +250,64 @@ export const activityLogs = pgTable("activity_logs", {
   createdAt:  timestamp("created_at").notNull().defaultNow(),
 });
 
+// ─── GRADED EXAMS (kind = "graded") ──────────────────────────────────────
+// Questions of one graded exam. Answer key, rubric and model answer never leave the server for students.
+export const examItems = pgTable("exam_items", {
+  id:          text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  examId:      text("exam_id").notNull().references(() => exams.id, { onDelete: "cascade" }),
+  key:         text("key").notNull(),            // e.g. "A1" (teacher-facing label)
+  position:    integer("position").notNull(),
+  section:     text("section").notNull(),        // section id, e.g. "A"
+  type:        text("type").notNull(),           // "single" | "multiple" | "text" | "code"
+  text:        text("text").notNull(),           // limited HTML: b, i, code, ul, li, br
+  code:        text("code"),                     // code snippet shown with the question
+  topic:       text("topic"),
+  options:     text("options").notNull().default("[]"),  // JSON [{id, text}]
+  correct:     text("correct").notNull().default("[]"),  // JSON string[] (option ids)
+  points:      doublePrecision("points").notNull(),
+  rubric:      text("rubric"),                   // JSON {guide, criteria:[{label, weight, keywords:string[][]}]}
+  modelAnswer: text("model_answer"),
+  createdAt:   timestamp("created_at").notNull().defaultNow(),
+});
+
+// Section titles/hints of a graded exam (JSON array), stored separately from items.
+export const examSections = pgTable("exam_sections", {
+  examId:   text("exam_id").primaryKey().references(() => exams.id, { onDelete: "cascade" }),
+  sections: text("sections").notNull().default("[]"), // JSON [{id, title, hint}]
+});
+
+// Who may open a graded exam: "view" = read-only, "take" = can sit the exam.
+export const examAccess = pgTable("exam_access", {
+  examId:     text("exam_id").notNull().references(() => exams.id, { onDelete: "cascade" }),
+  userId:     text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  permission: text("permission").notNull(),     // "view" | "take"
+  grantedBy:  text("granted_by"),
+  createdAt:  timestamp("created_at").notNull().defaultNow(),
+}, (t) => ({ pk: primaryKey({ columns: [t.examId, t.userId] }) }));
+
+// One attempt of one student at one graded exam. Times are set by the server only.
+export const examRuns = pgTable("exam_runs", {
+  id:           text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  examId:       text("exam_id").notNull().references(() => exams.id, { onDelete: "cascade" }),
+  userId:       text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  status:       text("status").notNull().default("in_progress"), // "in_progress" | "submitted" | "timeout"
+  startedAt:    timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  deadlineAt:   timestamp("deadline_at", { withTimezone: true }).notNull(),
+  submittedAt:  timestamp("submitted_at", { withTimezone: true }),
+  lastSavedAt:  timestamp("last_saved_at", { withTimezone: true }),
+  itemOrder:    text("item_order").notNull(),            // JSON string[] (item ids)
+  optionOrders: text("option_orders").notNull(),         // JSON {itemId: optionId[]}
+  answers:      text("answers").notNull().default("{}"), // JSON {itemId: string | string[]}
+  events:       text("events").notNull().default("{}"),  // JSON anti-cheat counters
+  autoScores:   text("auto_scores").notNull().default("{}"),   // JSON {itemId: number}
+  manualScores: text("manual_scores").notNull().default("{}"), // JSON {itemId: number}
+  comment:      text("comment"),
+  totalScore:   doublePrecision("total_score"),
+  maxScore:     doublePrecision("max_score"),
+  publishedAt:  timestamp("published_at", { withTimezone: true }),
+  emailedAt:    timestamp("emailed_at", { withTimezone: true }),
+});
+
 // ─── TYPES ───────────────────────────────────────────────────────────────
 export type QuestionGroup  = typeof questionGroups.$inferSelect;
 export type User           = typeof users.$inferSelect;
@@ -267,3 +327,6 @@ export type NotificationRead = typeof notificationReads.$inferSelect;
 export type Feedback       = typeof feedbacks.$inferSelect;
 export type TeacherForm    = typeof teacherForms.$inferSelect;
 export type TeacherFormAnswer = typeof teacherFormAnswers.$inferSelect;
+export type ExamItem       = typeof examItems.$inferSelect;
+export type ExamRun        = typeof examRuns.$inferSelect;
+export type ExamAccess     = typeof examAccess.$inferSelect;

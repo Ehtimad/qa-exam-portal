@@ -1,4 +1,4 @@
-import { neon } from "@neondatabase/serverless";
+import { rawSql } from "./raw-sql";
 
 const WINDOW_MINUTES = 15;
 const MAX_ATTEMPTS = 10;
@@ -6,7 +6,7 @@ const MAX_ATTEMPTS = 10;
 function getSQL() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL not set");
-  return neon(url);
+  return rawSql(url);
 }
 
 export async function checkLoginRateLimit(

@@ -16,12 +16,13 @@ interface Exam {
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
   questionCount: number;
+  kind?: string;
   createdAt: Date | string;
 }
 
 const EMPTY_FORM = {
   title: "", groupId: "", timeLimitMinutes: "" as string | number, isActive: false,
-  shuffleQuestions: true, shuffleOptions: true,
+  shuffleQuestions: true, shuffleOptions: true, kind: "classic" as "classic" | "graded",
 };
 
 export default function ExamsClient({ initialExams, groups }: { initialExams: Exam[]; groups: Group[] }) {
@@ -43,6 +44,7 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
       isActive: e.isActive,
       shuffleQuestions: e.shuffleQuestions,
       shuffleOptions: e.shuffleOptions,
+      kind: (e.kind === "graded" ? "graded" : "classic"),
     });
     setError("");
   }
@@ -58,8 +60,10 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
     if (!form.title.trim()) { setError("Başlıq daxil edin"); return; }
     setSaving(true);
     setError("");
+    const { kind, ...rest } = form;
     const payload = {
-      ...form,
+      ...rest,
+      ...(editExam ? {} : { kind }), // type is chosen once, on create
       groupId: form.groupId || null,
       timeLimitMinutes: form.timeLimitMinutes ? parseInt(String(form.timeLimitMinutes)) : null,
     };
@@ -128,8 +132,11 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
               <tbody>
                 {exams.map((e) => (
                   <tr key={e.id} className="border-b border-gray-50 hover:bg-gray-50">
-                    <td className="px-3 py-3 font-medium text-gray-900">{e.title}</td>
-                    <td className="px-3 py-3 text-gray-500">{e.groupName ?? "Bütün qruplar"}</td>
+                    <td className="px-3 py-3 font-medium text-gray-900">
+                      {e.title}
+                      {e.kind === "graded" && <span className="ml-2 text-[11px] font-medium bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full">Fərdi icazə · açıq suallar</span>}
+                    </td>
+                    <td className="px-3 py-3 text-gray-500">{e.kind === "graded" ? "Seçilmiş tələbələr" : (e.groupName ?? "Bütün qruplar")}</td>
                     <td className="px-3 py-3 text-gray-500">
                       {e.timeLimitMinutes ? `${e.timeLimitMinutes} dəq` : "Limitsiz"}
                     </td>
@@ -144,9 +151,9 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
                     </td>
                     <td className="px-3 py-3 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <Link href={`/admin/exams/${e.id}`}
+                        <Link href={e.kind === "graded" ? `/admin/exams/${e.id}/graded` : `/admin/exams/${e.id}`}
                           className="text-xs text-indigo-600 hover:text-indigo-800 font-medium px-2 py-1 rounded hover:bg-indigo-50">
-                          Suallar
+                          {e.kind === "graded" ? "Suallar · Giriş · Nəticələr" : "Suallar"}
                         </Link>
                         <button onClick={() => openEdit(e)}
                           className="text-xs text-blue-600 hover:text-blue-800 font-medium px-2 py-1 rounded hover:bg-blue-50">
@@ -179,14 +186,24 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
                 <input type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
               </div>
-              <div>
+              {!editExam && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">İmtahan tipi</label>
+                  <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as "classic" | "graded" })}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                    <option value="classic">Klassik test (qrupa görə, yalnız qapalı suallar)</option>
+                    <option value="graded">Fərdi icazəli (açıq + kod sualları, əl ilə yoxlama, email)</option>
+                  </select>
+                </div>
+              )}
+              {form.kind !== "graded" && <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Qrup <span className="text-gray-400">(boş = hamıya)</span></label>
                 <select value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
                   <option value="">— Bütün qruplar —</option>
                   {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </select>
-              </div>
+              </div>}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Vaxt limiti (dəqiqə, boş = limitsiz)</label>
                 <input type="number" min={1} value={form.timeLimitMinutes}

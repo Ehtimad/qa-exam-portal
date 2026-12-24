@@ -1,4 +1,4 @@
-import { neon } from "@neondatabase/serverless";
+import { rawSql } from "./raw-sql";
 import bcrypt from "bcryptjs";
 
 let initialized = false;
@@ -12,7 +12,7 @@ export async function initDatabase() {
   // Only set after successful completion (not at the start)
   // so that failures allow a retry on the next cold start
 
-  const sql = neon(url);
+  const sql = rawSql(url);
 
   // ── Core NextAuth tables ─────────────────────────────────────────────
   await sql`
@@ -176,7 +176,6 @@ export async function initDatabase() {
   await sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ`;
   await sql`ALTER TABLE questions ADD COLUMN IF NOT EXISTS teacher_id TEXT`;
   await sql`ALTER TABLE questions ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ`;
-  await sql`ALTER TABLE materials ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ`;
 
   // Sync is_student flag: non-student roles → false
   await sql`UPDATE users SET is_student = false WHERE role IN ('admin','manager','reporter','worker','teacher') AND is_student = true`;
@@ -192,6 +191,8 @@ export async function initDatabase() {
       created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`;
+  // Must run after CREATE TABLE materials (a fresh database has no such table before it)
+  await sql`ALTER TABLE materials ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ`;
 
   await sql`
     CREATE TABLE IF NOT EXISTS messages (
@@ -374,6 +375,65 @@ export async function initDatabase() {
       console.log("[init-db] Default imtahan yaradıldı");
     }
   }
+
+  // ── Graded exams (v16): per-student access, open questions, manual grading ──
+  // Additive only: new tables + one new column with a default, old data untouched.
+  await sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'classic'`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS exam_items (
+      id TEXT PRIMARY KEY,
+      exam_id TEXT NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+      key TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      section TEXT NOT NULL,
+      type TEXT NOT NULL,
+      text TEXT NOT NULL,
+      code TEXT,
+      topic TEXT,
+      options TEXT NOT NULL DEFAULT '[]',
+      correct TEXT NOT NULL DEFAULT '[]',
+      points DOUBLE PRECISION NOT NULL,
+      rubric TEXT,
+      model_answer TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS exam_sections (
+      exam_id TEXT PRIMARY KEY REFERENCES exams(id) ON DELETE CASCADE,
+      sections TEXT NOT NULL DEFAULT '[]'
+    )`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS exam_access (
+      exam_id TEXT NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      permission TEXT NOT NULL,
+      granted_by TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (exam_id, user_id)
+    )`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS exam_runs (
+      id TEXT PRIMARY KEY,
+      exam_id TEXT NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'in_progress',
+      started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      deadline_at TIMESTAMPTZ NOT NULL,
+      submitted_at TIMESTAMPTZ,
+      last_saved_at TIMESTAMPTZ,
+      item_order TEXT NOT NULL,
+      option_orders TEXT NOT NULL,
+      answers TEXT NOT NULL DEFAULT '{}',
+      events TEXT NOT NULL DEFAULT '{}',
+      auto_scores TEXT NOT NULL DEFAULT '{}',
+      manual_scores TEXT NOT NULL DEFAULT '{}',
+      comment TEXT,
+      total_score DOUBLE PRECISION,
+      max_score DOUBLE PRECISION,
+      published_at TIMESTAMPTZ,
+      emailed_at TIMESTAMPTZ,
+      UNIQUE (exam_id, user_id)
+    )`;
 
   // Rate limiting table for brute-force protection
   await sql`

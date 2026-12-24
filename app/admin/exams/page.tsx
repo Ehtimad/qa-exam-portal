@@ -1,6 +1,6 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { exams, examQuestions, groups } from "@/lib/schema";
+import { exams, examQuestions, examItems, groups } from "@/lib/schema";
 import { asc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import ExamsClient from "./ExamsClient";
@@ -18,6 +18,7 @@ export default async function AdminExamsPage() {
     isActive: exams.isActive,
     shuffleQuestions: exams.shuffleQuestions,
     shuffleOptions: exams.shuffleOptions,
+    kind: exams.kind,
     createdAt: exams.createdAt,
     groupName: groups.name,
   })
@@ -31,9 +32,14 @@ export default async function AdminExamsPage() {
     countMap[r.examId] = (countMap[r.examId] ?? 0) + 1;
   }
 
+  // graded exams keep their own questions in exam_items
+  const itemRows = await db.select({ examId: examItems.examId }).from(examItems);
+  const itemCount: Record<string, number> = {};
+  for (const r of itemRows) itemCount[r.examId] = (itemCount[r.examId] ?? 0) + 1;
+
   const allGroups = await db.select().from(groups).orderBy(asc(groups.name));
 
-  const examsWithCount = allExams.map((e) => ({ ...e, questionCount: countMap[e.id] ?? 0 }));
+  const examsWithCount = allExams.map((e) => ({ ...e, questionCount: e.kind === "graded" ? (itemCount[e.id] ?? 0) : (countMap[e.id] ?? 0) }));
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
