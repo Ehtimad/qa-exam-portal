@@ -33,6 +33,7 @@ export default async function AdminNav({ current }: { current?: string }) {
     { label: "Nəticələr", links: [
       { href: "/admin/results",        label: "Nəticələr",     show: canViewResults(role) },
       { href: "/admin/analytics",      label: "Analitika",     show: canViewAnalytics(role) },
+      { href: "/admin/question-stats", label: "Sual analitikası", show: canViewAnalytics(role) },
     ] },
     { label: "Məzmun", links: [
       { href: "/admin/materials",      label: "Materiallar",   show: canManageMaterials(role) },

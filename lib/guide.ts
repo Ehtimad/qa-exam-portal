@@ -25,11 +25,16 @@ const RULES: Rule[] = [
     id: "start", title: "Qeydiyyat və giriş", where: "Ana səhifə → Qeydiyyat / Daxil ol",
     steps: [
       "«Qeydiyyat» səhifəsində ad soyad, e-poçt, şifrə yazın, qrupunuzu və müəlliminizi seçin.",
+      "Qeydiyyat və girişdə «robot deyiləm» yoxlaması var: çox vaxt özü keçir, bəzən bir klik istəyir.",
+      "Poçtunuza təsdiq linki gəlir: əvvəlcə ona keçin (gəlməyibsə «Spam» qovluğuna baxın və ya girişdə «Təsdiq linkini yenidən göndər»).",
       "Hesabınızı müəllim və ya admin təsdiqləyəndən sonra daxil ola bilərsiniz.",
       "Daxil olanda Şəxsi Kabinet açılır: imtahanlar, nəticələr və menyu buradadır.",
       "Admin sizə şifrə veribsə, o birdəfəlikdir: ilk girişdə özünüzə yeni şifrə seçməlisiniz.",
     ],
-    notes: ["Telefondan da istifadə etmək olar: menyu sağ yuxarıdakı ☰ düyməsindədir."],
+    notes: [
+      "Şifrəni unutmusunuzsa, giriş səhifəsində «Şifrəni unutmusunuz?» linkinə basın: poçtunuza 1 saatlıq sıfırlama linki gələcək.",
+      "Telefondan da istifadə etmək olar: menyu sağ yuxarıdakı ☰ düyməsindədir.",
+    ],
   } },
   { show: student, section: {
     id: "exams", title: "İmtahan vermək", where: "Kabinet → İmtahanlar",
@@ -45,7 +50,8 @@ const RULES: Rule[] = [
       "«Hələ başlamayıb» yazılırsa, imtahan vaxtı gələndə açılacaq.",
       "«Sonra davam et» düyməsi ilə çıxa bilərsiniz: cavablar saxlanılır, qalan vaxt yerində qalır. Kabinetdən «Davam et» ilə qayıdın.",
       "Səhifə təsadüfən bağlansa da cavablar və vaxt itmir.",
-      "Başqa tab-a keçmək qeydə alınır və müəllim bunu görür.",
+      "İmtahan tam ekranda keçirilir (ilk klikdə açılır, yuxarıdakı «⛶ Tam ekran» düyməsi ilə də). Tam ekrandan çıxmaq, başqa tab-a keçmək və kopyalama cəhdi qeydə alınır, müəllim bunları görür.",
+      "Sualı oxumadan çox tez (3 saniyədən az) cavablamaq da qeyd olunur.",
     ],
   } },
   { show: student, section: {
@@ -106,6 +112,8 @@ const RULES: Rule[] = [
     steps: [
       "Tələbələri ada, qrupa, müəllimə və statusa görə axtarın.",
       "Yeni qeydiyyatdan keçən tələbə «Gözləyir» statusunda olur.",
+      "«⬆ Excel-dən idxal»: Ad Soyad, E-poçt, Qrup, Şifrə sütunlu .xlsx/.csv faylı seçin, «Yoxla» ilə xətaları görün, sonra «Yarat». Boş şifrə avtomatik yaradılır; şifrələri dərhal «Şifrələri yüklə» ilə götürün: sonra görünmür.",
+      "Toplu keçid: tələbələrin solundakı qutuları işarələyin (başlıqdakı qutu səhifədəkilərin hamısını seçir), aşağıdakı paneldə qrupu seçib «Qrupa keçir» basın.",
     ],
   } },
   { show: canApproveStudents, section: {
@@ -151,6 +159,7 @@ const RULES: Rule[] = [
       "Vaxt limiti (dəqiqə) və hər tələbəyə düşən sual sayını yazın. Məsələn, 98 suallıq bazadan 30 sual: hər tələbəyə oxşar qruplardan 30 fərqli sual düşür.",
       "Başlama və bitmə vaxtı: tələbə yalnız bu aralıqda başlaya bilər. Boş qalsa, dərhal açıqdır və limitsiz qalır.",
       "«Aktiv» işarəsi imtahanı tələbələrə göstərir. «Sualları/Variantları qarışdır» hər tələbəyə fərqli ardıcıllıq verir.",
+      "«Çətinliyə görə bərabər payla»: hər tələbəyə eyni sayda asan, orta və çətin sual düşür (10 sualda 3 + 4 + 3). Sual sayı yazılanda işləyir; bir səviyyədə sual çatmasa, qalanı digərlərindən tamamlanır.",
       "«Suallar» düyməsi ilə imtahana sual əlavə edin və ya çıxarın.",
     ],
     notes: [
@@ -163,6 +172,7 @@ const RULES: Rule[] = [
     steps: [
       "Nəticələri ada, qrupa, imtahana və keçdi/kəsildi statusuna görə süzün.",
       "«Detallı» hər sualda tələbənin cavabını, düzgün cavabı və balı göstərir. Oradan nəticə PDF-ini və sertifikatı yükləmək olar.",
+      "«İmtahan nəzarəti» bloku tab dəyişmə, tam ekrandan çıxma, kopyalama cəhdi və çox sürətli cavabları göstərir. Siyahıda belə nəticənin yanında «⚠ N» nişanı olur. Bunlar siqnaldır, sübut deyil.",
       "«Sil» nəticəni silir: tələbə həmin imtahanı yenidən verə bilər.",
     ],
   } },
@@ -173,6 +183,15 @@ const RULES: Rule[] = [
   { show: canViewAnalytics, section: {
     id: "analytics", title: "Analitika", where: "Panel → Nəticələr → Analitika",
     steps: ["İstifadəçi statistikası, aktiv və online istifadəçilər, son 30 günün fəaliyyəti."],
+  } },
+  { show: canViewAnalytics, section: {
+    id: "question-stats", title: "Sual analitikası", where: "Panel → Nəticələr → Sual analitikası",
+    steps: [
+      "Hər sual üçün neçə faiz səhv cavablandırıldığı və hər variantı neçə nəfərin seçdiyi görünür.",
+      "İşarələr (ən azı 5 cavabdan sonra): «Çox çətin» (70%+ səhv), «Çaşdırıcı variant» (səhv variant düzgündən çox seçilir), «Çox asan», «Çox boş buraxılır».",
+      "«Yalnız problemli suallar» ilə yoxlanmalı sualları süzün, «Sualı aç» ilə düzəldin.",
+    ],
+    notes: ["Müəllim yalnız öz tələbələrinin cavablarını görür."],
   } },
   { show: canManageGroups, section: {
     id: "groups", title: "Qruplar", where: "Panel → İstifadəçilər → Qruplar",

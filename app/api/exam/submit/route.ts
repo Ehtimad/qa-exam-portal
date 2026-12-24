@@ -7,12 +7,14 @@ import { EXAM_MAX_SCORE } from "@/lib/exam-pick";
 import { hasAttempt } from "@/lib/exam-start";
 import { eq, and, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { proctorSchema, parseProctor, mergeProctor } from "@/lib/proctor";
 import { logActivity } from "@/lib/activity";
 
 const schema = z.object({
   answers: z.record(z.string(), z.array(z.number())).optional(),
   tabSwitches: z.number().int().min(0).optional(),
   duration: z.number().optional(),
+  proctor: proctorSchema.optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -36,6 +38,7 @@ export async function POST(req: NextRequest) {
   let optionOrders: Record<string, number[]>;
   let answers: Record<string, number[]>;
   let tabSwitches: number;
+  let proctor = mergeProctor(parseProctor(null), parsed.data.proctor);
   let sessionId: string | null = null;
   let examId: string | null = null;
 
@@ -51,7 +54,9 @@ export async function POST(req: NextRequest) {
     optionOrders = JSON.parse(examSession.optionOrders);
     // Merge session answers with any final answers sent in body
     answers = { ...JSON.parse(examSession.answers), ...(parsed.data.answers ?? {}) };
-    tabSwitches = examSession.tabSwitches + (parsed.data.tabSwitches ?? 0);
+    // the browser sends its running total: the larger of the two counts
+    tabSwitches = Math.max(examSession.tabSwitches, parsed.data.tabSwitches ?? 0);
+    proctor = mergeProctor(parseProctor(examSession.proctor), parsed.data.proctor);
   } else {
     // Legacy path: no session (old-style direct submission)
     if (!parsed.data.answers) return NextResponse.json({ error: "Cavablar tapılmadı" }, { status: 400 });
@@ -92,6 +97,7 @@ export async function POST(req: NextRequest) {
     totalQuestions: questionOrder.length,
     correctAnswers: correctCount,
     tabSwitches,
+    proctor: JSON.stringify({ ...proctor, fastAnswers: proctor.fastAnswers.filter((id) => questionOrder.includes(id)) }),
     questionOrder: JSON.stringify(questionOrder),
     optionOrders: JSON.stringify(optionOrders),
     duration: parsed.data.duration,

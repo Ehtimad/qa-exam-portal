@@ -43,3 +43,25 @@ export function resultEmail(p: {
     p.sections.map((s) => `${s.title}: ${s.score} / ${s.max}`).join("\n") + (p.comment ? `\n\nMüəllim qeydi:\n${p.comment}` : "") + `\n\n${p.url}`;
   return { html, text, subject: `${p.examTitle}: nəticəniz ${p.score}/${p.max}` };
 }
+
+function actionEmail(title: string, intro: string, button: string, url: string, note: string) {
+  const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#15202e">
+  <h2 style="margin:0 0 12px">${esc(title)}</h2>
+  <p>${esc(intro)}</p>
+  <p style="margin:24px 0"><a href="${esc(url)}" style="background:#1f5fd6;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">${esc(button)}</a></p>
+  <p style="font-size:13px;color:#5b6675">Düymə işləmirsə, bu linki brauzerə yapışdırın:<br><a href="${esc(url)}">${esc(url)}</a></p>
+  <p style="font-size:13px;color:#5b6675">${esc(note)}</p>
+</div>`;
+  const text = `${title}\n\n${intro}\n\n${url}\n\n${note}`;
+  return { html, text, subject: title };
+}
+
+export function confirmEmail(name: string, url: string) {
+  return actionEmail("E-poçtunuzu təsdiqləyin", `Salam, ${name}! QA imtahan portalında qeydiyyatı bitirmək üçün e-poçtunuzu təsdiqləyin.`,
+    "E-poçtu təsdiqlə", url, "Link 7 gün etibarlıdır. Qeydiyyatdan siz keçməmisinizsə, bu məktubu nəzərə almayın.");
+}
+
+export function resetEmail(name: string, url: string) {
+  return actionEmail("Şifrənin sıfırlanması", `Salam, ${name}! Şifrənizi sıfırlamaq istənildi. Yeni şifrə təyin etmək üçün düyməyə basın.`,
+    "Yeni şifrə təyin et", url, "Link 1 saat etibarlıdır və bir dəfə işləyir. Siz istəməmisinizsə, heç nə etməyin: şifrəniz dəyişməyəcək.");
+}

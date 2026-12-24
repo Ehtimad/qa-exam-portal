@@ -12,7 +12,8 @@ async function requireViewResults() {
 }
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!await requireViewResults()) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const session = await requireViewResults();
+  if (!session) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const { id } = await params;
   const [attempt] = await db
@@ -28,6 +29,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       userName: users.name,
       userEmail: users.email,
       userGroup: users.groupName,
+      teacherId: users.teacherId,
     })
     .from(examAttempts)
     .leftJoin(users, eq(examAttempts.userId, users.id))
@@ -35,7 +37,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     .limit(1);
 
   if (!attempt) return NextResponse.json({ error: "Tapılmadı" }, { status: 404 });
-  return NextResponse.json(attempt);
+  if (session.user.role === "teacher" && attempt.teacherId !== session.user.id) {
+    return NextResponse.json({ error: "Tapılmadı" }, { status: 404 });
+  }
+  const { teacherId: _t, ...rest } = attempt;
+  return NextResponse.json(rest);
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

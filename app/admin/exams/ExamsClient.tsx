@@ -16,6 +16,7 @@ interface Exam {
   isActive: boolean;
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
+  balanceDifficulty?: boolean;
   questionCount: number;      // questions attached
   drawCount?: number | null;  // questions each student gets; null = all
   startsAt?: Date | string | null;
@@ -46,7 +47,7 @@ function fmtLocal(d: Date | string): string {
 
 const EMPTY_FORM = {
   title: "", groupId: "", timeLimitMinutes: "" as string | number, drawCount: "" as string | number, startsAt: "", endsAt: "", isActive: false,
-  shuffleQuestions: true, shuffleOptions: true,
+  shuffleQuestions: true, shuffleOptions: true, balanceDifficulty: false,
   categories: [] as string[],
   targetUsers: [] as string[],
   passPct: 70 as string | number,
@@ -80,6 +81,7 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
       isActive: e.isActive,
       shuffleQuestions: e.shuffleQuestions,
       shuffleOptions: e.shuffleOptions,
+      balanceDifficulty: !!e.balanceDifficulty,
     });
     setError("");
   }
@@ -351,6 +353,15 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
                     className="rounded" />
                   Variantları qarışdır
                 </label>
+                {editExam?.kind !== "graded" && (
+                  <label className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer">
+                    <input type="checkbox" checked={form.balanceDifficulty} onChange={(e) => setForm({ ...form, balanceDifficulty: e.target.checked })}
+                      className="rounded mt-0.5" />
+                    <span>Çətinliyə görə bərabər payla
+                      <span className="block text-xs text-gray-400">Hər tələbəyə eyni sayda asan, orta və çətin sual düşür (məs. 10 sualda 3 asan, 4 orta, 3 çətin). «Hər tələbəyə düşən sual sayı» yazılanda işləyir.</span>
+                    </span>
+                  </label>
+                )}
               </div>
               {error && <p className="text-red-600 text-sm">{error}</p>}
             </div>

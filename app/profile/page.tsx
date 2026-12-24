@@ -15,6 +15,7 @@ export default async function ProfilePage() {
     <ProfileForm
       initialName={session.user.name ?? ""}
       initialGroupId={userRow?.groupId ?? ""}
+      canChangeGroup={session.user.role === "admin"}
       email={session.user.email ?? ""}
     />
   );

@@ -29,6 +29,8 @@ async function requireUserEditor() {
 async function getTargetAndCheckOwnership(targetId: string, session: { user: { id: string; role: string } }) {
   const [target] = await db.select().from(users).where(eq(users.id, targetId)).limit(1);
   if (!target) return { target: null, forbidden: false };
+  // an admin account is changed only by an admin
+  if (target.role === "admin" && session.user.role !== "admin") return { target: null, forbidden: true };
   if (session.user.role === "teacher" && target.teacherId !== session.user.id) {
     return { target: null, forbidden: true };
   }
@@ -49,6 +51,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!parsed.success) return NextResponse.json({ error: "Məlumatlar düzgün deyil" }, { status: 400 });
 
   const { name, groupId, email, role, newPassword } = parsed.data;
+  if (role === "admin" && session.user.role !== "admin") {
+    return NextResponse.json({ error: "Admin rolunu yalnız admin verə bilər" }, { status: 403 });
+  }
 
   let groupName: string | null = null;
   if (groupId) {

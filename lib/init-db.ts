@@ -5,7 +5,7 @@ let initialized = false;
 
 // Bump this whenever the migrations below change. A database already at this
 // version skips the whole migration list (2 quick queries instead of ~160).
-const INIT_VERSION = "v23-2";
+const INIT_VERSION = "v24-1";
 
 let running: Promise<void> | null = null;
 
@@ -445,6 +445,14 @@ async function addRecentColumns(sql: Sql, early = false) {
     () => sql`ALTER TABLE teacher_forms ADD COLUMN IF NOT EXISTS show_results BOOLEAN NOT NULL DEFAULT FALSE`,
     () => sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE`,
     () => sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS pass_pct INTEGER`,
+    // v24: difficulty balance, proctoring signals, e-mail confirmation and password reset
+    () => sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS balance_difficulty BOOLEAN NOT NULL DEFAULT FALSE`,
+    () => sql`ALTER TABLE exam_sessions ADD COLUMN IF NOT EXISTS proctor TEXT`,
+    () => sql`ALTER TABLE exam_attempts ADD COLUMN IF NOT EXISTS proctor TEXT`,
+    () => sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS email_confirm_hash TEXT`,
+    () => sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS email_confirm_expires TIMESTAMPTZ`,
+    () => sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_hash TEXT`,
+    () => sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_expires TIMESTAMPTZ`,
   ];
   for (const step of steps) {
     try { await step(); } catch (e) { if (!early) throw e; }
@@ -455,7 +463,9 @@ async function addRecentColumns(sql: Sql, early = false) {
 // Data fixes that must keep running on every cold start (cheap, idempotent).
 // Schema migrations above them are skipped once the database is at INIT_VERSION.
 async function syncData(sql: Sql) {
-  await sql`UPDATE users SET email_verified = created_at WHERE email_verified IS NULL AND role != 'student'`;
+  await sql`DELETE FROM login_rate_limits WHERE window_start < NOW() - INTERVAL '1 day'`.catch(() => {});
+  // staff made by an admin; a self-registered teacher waits for approval
+  await sql`UPDATE users SET email_verified = created_at WHERE email_verified IS NULL AND role NOT IN ('student','teacher')`;
   await sql`UPDATE users SET is_student = false WHERE role IN ('admin','manager','reporter','worker','teacher') AND is_student = true`;
 
   // ── Default teacher: assign existing students to Ehtimad İsmayılov ───

@@ -106,16 +106,18 @@ export default function QuestionsClient({
   initialQuestions,
   isAdmin = false,
   teachers = [],
+  initialSearch = "",
 }: {
   initialQuestions: Question[];
   isAdmin?: boolean;
   teachers?: Teacher[];
+  initialSearch?: string;
 }) {
   const router = useRouter();
   const [questions, setQuestions] = useState(initialQuestions);
   // take the fresh list after router.refresh() (useState keeps only the first one)
   useEffect(() => { setQuestions(initialQuestions); }, [initialQuestions]);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [categoryFilter, setCategoryFilter] = useState("");
   const [editQ, setEditQ] = useState<Question | null>(null);
   const [showAdd, setShowAdd] = useState(false);
@@ -156,7 +158,7 @@ export default function QuestionsClient({
   const countByCategory = (c: string) => questions.filter((q) => categoryOf(q) === c).length;
 
   const filtered = questions.filter((q) =>
-    (!search || q.text.toLowerCase().includes(search.toLowerCase())) &&
+    (!search || q.text.toLowerCase().includes(search.toLowerCase()) || `#${q.id}` === search.trim()) &&
     (!categoryFilter || categoryOf(q) === categoryFilter)
   );
   const totalPages = Math.ceil(filtered.length / pageSize);

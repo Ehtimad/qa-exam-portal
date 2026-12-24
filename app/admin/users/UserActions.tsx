@@ -1,4 +1,6 @@
 "use client";
+import { BulkCheckCell } from "./Bulk";
+import { fmtDate } from "@/lib/format";
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -293,7 +295,7 @@ function SoftDeleteModal({ user, onClose }: { user: User; onClose: () => void })
   );
 }
 
-export function UserRow({ student, showRole, canApprove, canBlock = false }: { student: User; showRole?: boolean; canApprove?: boolean; canBlock?: boolean }) {
+export function UserRow({ student, showRole, canApprove, canBlock = false, selectable = false }: { student: User; showRole?: boolean; canApprove?: boolean; canBlock?: boolean; selectable?: boolean }) {
   const router = useRouter();
   const [showEdit, setShowEdit] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -336,6 +338,7 @@ export function UserRow({ student, showRole, canApprove, canBlock = false }: { s
       {showEdit && <EditUserModal user={student} onClose={() => setShowEdit(false)} />}
       {showDeleteModal && <SoftDeleteModal user={student} onClose={() => setShowDeleteModal(false)} />}
       <tr className={`border-b border-gray-50 hover:bg-gray-50 ${isDeleted ? "opacity-50" : ""}`}>
+        {selectable && <BulkCheckCell id={student.id} />}
         <td className="px-3 py-3">
           <div className="font-medium text-gray-900">{student.name ?? "–"}</div>
           {student.isBlocked && <span className="text-xs text-red-600 font-medium">Bloklanmış</span>}
@@ -361,7 +364,7 @@ export function UserRow({ student, showRole, canApprove, canBlock = false }: { s
           </span>
         </td>
         <td className="px-3 py-3 text-gray-500 text-sm">
-          {new Date(student.createdAt).toLocaleDateString("az-AZ")}
+          {fmtDate(student.createdAt)}
         </td>
         <td className="px-3 py-3 text-right">
           {isDeleted ? (

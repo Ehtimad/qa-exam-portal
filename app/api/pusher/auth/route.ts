@@ -8,8 +8,12 @@ export async function POST(req: NextRequest) {
 
   const body = await req.text();
   const params = new URLSearchParams(body);
-  const socketId = params.get("socket_id")!;
-  const channel = params.get("channel_name")!;
+  const socketId = params.get("socket_id");
+  const channel = params.get("channel_name");
+  // a private channel carries one user's messages and notifications: only theirs
+  if (!socketId || channel !== `private-user-${session.user.id}`) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const authResponse = pusher.authorizeChannel(socketId, channel, {
     user_id: session.user.id,

@@ -1,5 +1,7 @@
 import { auth } from "@/lib/auth";
 import { passPctLookupAll } from "@/lib/pass";
+import { parseProctor } from "@/lib/proctor";
+import { proctorFlags } from "@/lib/proctor";
 import { db } from "@/lib/db";
 import { examAttempts, exams, users } from "@/lib/schema";
 import { fmtDateTime } from "@/lib/format";
@@ -34,6 +36,8 @@ export default async function AdminResultsPage({
       maxScore: examAttempts.maxScore,
       correctAnswers: examAttempts.correctAnswers,
       totalQuestions: examAttempts.totalQuestions,
+      tabSwitches: examAttempts.tabSwitches,
+      proctor: examAttempts.proctor,
       duration: examAttempts.duration,
       completedAt: examAttempts.completedAt,
       userName: users.name,
@@ -173,6 +177,12 @@ export default async function AdminResultsPage({
                           }`}>
                             {passed ? "Keçdi" : "Kəsildi"}
                           </span>
+                          {(() => {
+                            const flags = proctorFlags(parseProctor(r.proctor), r.tabSwitches, r.totalQuestions);
+                            return flags.length > 0 && (
+                              <span title={flags.join("\n")} className="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700 cursor-help">⚠ {flags.length}</span>
+                            );
+                          })()}
                         </td>
                         <td className="py-3 text-right text-gray-500 text-xs">
                           {fmtDateTime(r.completedAt)}

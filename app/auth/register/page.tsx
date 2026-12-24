@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import Captcha, { captchaOn, type CaptchaHandle } from "@/components/Captcha";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PasswordInput from "@/components/ui/PasswordInput";
@@ -18,6 +19,8 @@ export default function RegisterPage() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const captcha = useRef<CaptchaHandle>(null);
 
   useEffect(() => {
     fetch("/api/groups").then((r) => r.json()).then(setGroups).catch(() => {});
@@ -31,6 +34,7 @@ export default function RegisterPage() {
     if (form.password.length < 6) { setError("Şifrə ən az 6 simvol olmalıdır"); return; }
     if (regRole !== "teacher" && !form.groupId) { setError("Qrup seçin"); return; }
     if (regRole === "student" && !form.teacherId) { setError("Müəllim seçin"); return; }
+    if (captchaOn && !captchaToken) { setError("Robot yoxlamasını keçin"); return; }
 
     setLoading(true);
     const res = await fetch("/api/register", {
@@ -44,14 +48,15 @@ export default function RegisterPage() {
         teacherId: regRole === "student" ? (form.teacherId || null) : null,
         isStudent: regRole === "student",
         role: regRole === "teacher" ? "teacher" : "student",
+        captchaToken,
       }),
     });
     const data = await res.json();
     setLoading(false);
-    if (!res.ok) { setError(data.error ?? "Qeydiyyat xətası"); }
+    if (!res.ok) { setError(data.error ?? "Qeydiyyat xətası"); captcha.current?.reset(); }
     else {
       const pending = regRole === "student" || regRole === "teacher";
-      router.push(pending ? "/auth/signin?registered=1" : "/auth/signin?registered=2");
+      router.push(data.requiresConfirmation ? "/auth/signin?registered=3" : pending ? "/auth/signin?registered=1" : "/auth/signin?registered=2");
     }
   }
 
@@ -144,7 +149,8 @@ export default function RegisterPage() {
               onChange={(e) => setForm({ ...form, confirm: e.target.value })}
               placeholder="Şifrəni təkrar daxil et" required />
 
-            <button type="submit" disabled={loading} className="btn-primary w-full py-2.5 text-base">
+            <Captcha ref={captcha} onToken={setCaptchaToken} />
+            <button type="submit" disabled={loading || (captchaOn && !captchaToken)} className="btn-primary w-full py-2.5 text-base">
               {loading ? "Qeydiyyat..." : "Qeydiyyatdan keç"}
             </button>
           </form>

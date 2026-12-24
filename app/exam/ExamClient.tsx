@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { type Proctor, EMPTY_PROCTOR, FAST_SECONDS } from "@/lib/proctor";
 
 interface DBQuestion {
   id: number;
@@ -19,6 +20,7 @@ interface SessionData {
   answers: Record<string, number[]>;
   tabSwitches: number;
   elapsedSeconds: number;
+  proctor?: Proctor;
 }
 
 interface Props {
@@ -41,6 +43,11 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
   const [submitError, setSubmitError] = useState("");
   const [elapsed, setElapsed] = useState(session.elapsedSeconds);
   const [tabWarn, setTabWarn] = useState(false);
+  // proctoring: full-screen exits, copy attempts, answers given too fast
+  const proctor = useRef<Proctor>({ ...EMPTY_PROCTOR, ...session.proctor, fastAnswers: [...(session.proctor?.fastAnswers ?? [])] });
+  const [isFull, setIsFull] = useState(false);
+  const [warn, setWarn] = useState("");
+  const shownAt = useRef(Date.now());
 
   const questionOrder = session.questionOrder;
   const optionOrders = session.optionOrders;
@@ -60,9 +67,17 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
   // Answered display indices for current question (stored in display-space)
   const answered = answers[String(question?.id)] ?? [];
 
+  // a new question starts its own clock
+  useEffect(() => { shownAt.current = Date.now(); }, [current]);
+
   function toggleAnswer(displayIdx: number) {
     if (!question) return;
     const qId = String(question.id);
+    // the first answer sooner than FAST_SECONDS after the question appeared
+    if (!(answers[qId]?.length) && Date.now() - shownAt.current < FAST_SECONDS * 1000
+        && !proctor.current.fastAnswers.includes(question.id)) {
+      proctor.current.fastAnswers.push(question.id);
+    }
     setAnswers((prev) => {
       const cur = prev[qId] ?? [];
       if (question.type === "single") return { ...prev, [qId]: [displayIdx] };
@@ -80,6 +95,7 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
 
   const saveBody = () => JSON.stringify({
     answers: answersRef.current, tabSwitches: tabSwitches.current, elapsedSeconds: elapsedRef.current,
+    proctor: proctor.current,
   });
 
   // Saves answers and the time used so far, so the exam continues where it stopped.
@@ -134,6 +150,48 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
   }, [doSave]);
 
+  const flash = (text: string) => { setWarn(text); setTimeout(() => setWarn(""), 3000); };
+
+  // Full screen: asked for on the first click (browsers allow it only after one),
+  // every exit afterwards is counted
+  const enterFull = useCallback(() => {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }, []);
+  useEffect(() => {
+    let wasFull = !!document.fullscreenElement;
+    const onChange = () => {
+      const now = !!document.fullscreenElement;
+      setIsFull(now);
+      if (wasFull && !now) {
+        proctor.current.fullscreenExits += 1;
+        flash(`Tam ekrandan çıxdınız! Qeyd edildi (${proctor.current.fullscreenExits}×)`);
+        doSave();
+      }
+      wasFull = now;
+    };
+    const firstClick = () => enterFull();
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("pointerdown", firstClick, { once: true });
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("pointerdown", firstClick);
+    };
+  }, [doSave, enterFull]);
+
+  // Copy, cut and the right-click menu are blocked and counted
+  useEffect(() => {
+    const onCopy = (e: Event) => {
+      e.preventDefault();
+      proctor.current.copyAttempts += 1;
+      flash(`Kopyalamaq olmaz! Cəhd qeyd edildi (${proctor.current.copyAttempts}×)`);
+      doSave();
+    };
+    for (const ev of ["copy", "cut", "contextmenu"]) document.addEventListener(ev, onCopy);
+    return () => { for (const ev of ["copy", "cut", "contextmenu"]) document.removeEventListener(ev, onCopy); };
+  }, [doSave]);
+
   // Timer — increments from resumed elapsedSeconds
   useEffect(() => {
     const base = session.elapsedSeconds;
@@ -162,11 +220,12 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
     const res = await fetch("/api/exam/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ answers, tabSwitches: tabSwitches.current, duration }),
+      body: JSON.stringify({ answers, tabSwitches: tabSwitches.current, duration, proctor: proctor.current }),
     });
 
     if (res.ok) {
       const data = await res.json();
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
       router.push(`/dashboard/results/${data.attemptId}`);
       router.refresh();
     } else {
@@ -186,6 +245,7 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
     if (!confirm(msg)) return;
     if (saveTimer.current) clearInterval(saveTimer.current);
     await doSave();
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     router.push("/dashboard");
     router.refresh();
   }
@@ -209,7 +269,10 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
   if (!question) return <div className="p-8 text-center text-gray-500">Suallar yüklənir...</div>;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
+    <div className="min-h-screen bg-gray-50 flex flex-col select-none">
+      {warn && !tabWarn && (
+        <div className="fixed top-0 left-0 right-0 z-50 bg-red-600 text-white text-center py-2 text-sm font-medium">{warn}</div>
+      )}
       {tabWarn && (
         <div className="fixed top-0 left-0 right-0 z-50 bg-red-600 text-white text-center py-2 text-sm font-medium">
           Tab dəyişdirildi! Cəhd qeyd edildi ({tabSwitches.current}×)
@@ -231,6 +294,9 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
               </span>
             )}
             <div className="flex items-center gap-2 ml-auto">
+              {!isFull && (
+                <button onClick={enterFull} className="btn-secondary py-1.5 px-3 text-xs whitespace-nowrap" title="İmtahan tam ekranda keçirilir">⛶ Tam ekran</button>
+              )}
               <button onClick={handleExit} className="btn-secondary py-1.5 px-3 text-xs whitespace-nowrap">Sonra davam et</button>
               <button onClick={handleSubmit} disabled={submitting} className="btn-primary py-2 px-4 sm:px-5">
                 {submitting ? "Göndərilir..." : "Bitir"}

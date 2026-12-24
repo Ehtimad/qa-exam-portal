@@ -8,6 +8,8 @@ import { Suspense } from "react";
 import UsersFilterBar from "./UsersFilterBar";
 import { canViewStudents, canManageUsers } from "@/lib/rbac";
 import CreateUserButton from "./CreateUserButton";
+import ImportStudents from "./ImportStudents";
+import { BulkProvider, BulkSelectAll, BulkBar } from "./Bulk";
 import PerPageSelect from "@/components/PerPageSelect";
 import { initDatabase } from "@/lib/init-db";
 
@@ -140,7 +142,10 @@ export default async function AdminUsersPage({
                   <p className="text-amber-700 text-sm mt-0.5">{pendingCount} tələbə təsdiqini gözləyir</p>
                 )}
               </div>
-              {isTeacher && <CreateUserButton teacherMode />}
+              <div className="flex flex-wrap gap-2">
+                {(isAdmin || isTeacher) && <ImportStudents groups={allGroups.map((g) => ({ id: g.id, name: g.name }))} teacherMode={isTeacher} />}
+                {isTeacher && <CreateUserButton teacherMode />}
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -152,6 +157,7 @@ export default async function AdminUsersPage({
               </Suspense>
             </div>
 
+            <BulkProvider>
             <div className="card overflow-hidden mt-3">
               {filteredStudents.length === 0 ? (
                 <p className="text-gray-500 text-sm text-center py-8">
@@ -162,6 +168,7 @@ export default async function AdminUsersPage({
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-gray-100 bg-gray-50">
+                        {(isAdmin || isTeacher) && <BulkSelectAll ids={paginatedStudents.map((s) => s.id)} />}
                         <th className="text-left px-3 py-3 text-gray-500 font-medium">Ad Soyad</th>
                         <th className="text-left px-3 py-3 text-gray-500 font-medium">Qrup</th>
                         <th className="text-left px-3 py-3 text-gray-500 font-medium">E-poçt</th>
@@ -172,13 +179,15 @@ export default async function AdminUsersPage({
                     </thead>
                     <tbody>
                       {paginatedStudents.map((student) => (
-                        <UserRow key={student.id} student={student} canApprove={isAdmin || isTeacher} canBlock={isAdmin} />
+                        <UserRow key={student.id} student={student} canApprove={isAdmin || isTeacher} canBlock={isAdmin} selectable={isAdmin || isTeacher} />
                       ))}
                     </tbody>
                   </table>
                 </div>
               )}
             </div>
+            {(isAdmin || isTeacher) && <BulkBar groups={allGroups.map((g) => ({ id: g.id, name: g.name }))} />}
+            </BulkProvider>
 
             {totalStudentPages > 1 && (
               <div className="flex items-center justify-center gap-1 mt-4">

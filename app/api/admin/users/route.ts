@@ -77,6 +77,10 @@ export async function POST(req: NextRequest) {
 
   // Teachers can only create students
   if (isTeacherActor) role = "student";
+  if (role === "admin" && session.user.role !== "admin") {
+    return NextResponse.json({ error: "Admin rolunu yalnız admin verə bilər" }, { status: 403 });
+  }
+  email = email.trim().toLowerCase();
 
   const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
   if (existing) return NextResponse.json({ error: "Bu e-poçt artıq mövcuddur" }, { status: 409 });
@@ -131,11 +135,14 @@ export async function PATCH(req: NextRequest) {
   if (!userId || !action) return NextResponse.json({ error: "Yanlış məlumat" }, { status: 400 });
 
   const [target] = await db
-    .select({ id: users.id, email: users.email, teacherId: users.teacherId })
+    .select({ id: users.id, email: users.email, teacherId: users.teacherId, role: users.role })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
   if (!target) return NextResponse.json({ error: "İstifadəçi tapılmadı" }, { status: 404 });
+  if (target.role === "admin" && session.user.role !== "admin") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   // Teachers can only act on their own students
   if (isTeacher && target.teacherId !== session.user.id) {

@@ -26,6 +26,11 @@ export async function PUT(req: NextRequest) {
   const [user] = await db.select().from(users).where(eq(users.id, session.user.id)).limit(1);
   if (!user) return NextResponse.json({ error: "İstifadəçi tapılmadı" }, { status: 404 });
 
+  // the group decides which exams, messages and materials a student sees:
+  // once it is set, only an admin changes it
+  if (user.groupId && user.groupId !== groupId && user.role !== "admin") {
+    return NextResponse.json({ error: "Qrupu yalnız admin dəyişə bilər" }, { status: 403 });
+  }
   const [group] = await db.select({ name: groups.name }).from(groups).where(eq(groups.id, groupId)).limit(1);
   if (!group) return NextResponse.json({ error: "Qrup tapılmadı" }, { status: 400 });
 

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { passPctLookupAll } from "@/lib/pass";
+import { parseProctor } from "@/lib/proctor";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { examAttempts, users } from "@/lib/schema";
@@ -25,6 +26,7 @@ export async function GET() {
       correctAnswers: examAttempts.correctAnswers,
       totalQuestions: examAttempts.totalQuestions,
       tabSwitches: examAttempts.tabSwitches,
+      proctor: examAttempts.proctor,
       duration: examAttempts.duration,
       completedAt: examAttempts.completedAt,
       userName: users.name,
@@ -46,6 +48,9 @@ export async function GET() {
     "Düzgün Cavab": a.correctAnswers,
     "Ümumi Sual": a.totalQuestions,
     "Tab Keçid": a.tabSwitches,
+    "Tam ekrandan çıxma": parseProctor(a.proctor).fullscreenExits,
+    "Kopyalama cəhdi": parseProctor(a.proctor).copyAttempts,
+    "Sürətli cavab (sual)": parseProctor(a.proctor).fastAnswers.length,
     "Müddət (dəq)": a.duration ? Math.round(a.duration / 60) : "–",
     "Tarix": new Date(a.completedAt).toLocaleDateString("az-AZ"),
     "Saat": new Date(a.completedAt).toLocaleTimeString("az-AZ"),

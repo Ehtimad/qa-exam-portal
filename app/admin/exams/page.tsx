@@ -25,6 +25,7 @@ export default async function AdminExamsPage() {
     isActive: exams.isActive,
     shuffleQuestions: exams.shuffleQuestions,
     shuffleOptions: exams.shuffleOptions,
+    balanceDifficulty: exams.balanceDifficulty,
     kind: exams.kind,
     createdAt: exams.createdAt,
     groupName: groups.name,

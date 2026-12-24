@@ -1,15 +1,21 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { db } from "./db";
 import { users, accounts, sessions, verificationTokens, impersonationTokens } from "./schema";
-import { eq, and, gt } from "drizzle-orm";
+import { eq, and, gt, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { authConfig } from "@/auth.config";
 import { checkLoginRateLimit, resetLoginRateLimit } from "./rate-limit";
 import { loadSettings } from "./settings";
 import { initDatabase } from "./init-db";
+import { verifyCaptcha } from "./captcha";
+
+// The reason reaches the sign-in page as ?code=… (only after a correct password)
+class SignInReason extends CredentialsSignin {
+  constructor(code: "blocked" | "unconfirmed" | "pending" | "captcha") { super(); this.code = code; }
+}
 
 const nextAuth = NextAuth({
   ...authConfig,
@@ -23,10 +29,11 @@ const nextAuth = NextAuth({
     Credentials({
       credentials: {
         email:              { label: "Email", type: "email" },
+        captchaToken:       { label: "Captcha", type: "text" },
         password:           { label: "Password", type: "password" },
         impersonationToken: { label: "Impersonation Token", type: "text" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         // the sign-in reads the newest user columns: make sure they exist
         await initDatabase();
         // ── Impersonation path ───────────────────────────────────────
@@ -75,14 +82,18 @@ const nextAuth = NextAuth({
           .safeParse(credentials);
         if (!parsed.success) return null;
 
+        // bot check first: a script never reaches the password or the counters
+        const ip = (request?.headers?.get("x-forwarded-for") ?? "").split(",")[0].trim() || undefined;
+        if (!await verifyCaptcha(credentials?.captchaToken, ip)) throw new SignInReason("captcha");
+
         // Rate limit check — block after 10 failed attempts in 15 minutes
-        const { blocked } = await checkLoginRateLimit(parsed.data.email).catch(() => ({ blocked: false }));
+        const { blocked } = await checkLoginRateLimit(parsed.data.email.trim().toLowerCase()).catch(() => ({ blocked: false }));
         if (blocked) return null;
 
         const [user] = await db
           .select()
           .from(users)
-          .where(eq(users.email, parsed.data.email))
+          .where(sql`lower(${users.email}) = ${parsed.data.email.trim().toLowerCase()}`)
           .limit(1);
 
         if (!user || !user.password) return null;
@@ -91,17 +102,20 @@ const nextAuth = NextAuth({
         if (!valid) return null;
 
         // Reset counter on successful password match
-        await resetLoginRateLimit(parsed.data.email).catch(() => {});
+        await resetLoginRateLimit(parsed.data.email.trim().toLowerCase()).catch(() => {});
 
         // Soft-delete check
         if (user.deletedAt) return null;
 
         // Block check
-        if (user.isBlocked) return null;
+        if (user.isBlocked) throw new SignInReason("blocked");
+        // the e-mail link of a self sign-up is not opened yet
+        if (user.emailConfirmHash) throw new SignInReason("unconfirmed");
 
-        // Staff roles bypass email verification; students must be verified
-        const staffRoles = ["admin", "manager", "reporter", "worker", "teacher"];
-        if (!staffRoles.includes(user.role) && !user.emailVerified) return null;
+        // Staff made by an admin bypass e-mail verification; students and
+        // self-registered teachers wait for approval
+        const staffRoles = ["admin", "manager", "reporter", "worker"];
+        if (!staffRoles.includes(user.role) && !user.emailVerified) throw new SignInReason("pending");
 
         return {
           id: user.id,
@@ -125,10 +139,18 @@ const nextAuth = NextAuth({
         token.impersonatedBy = (user as { impersonatedBy?: string }).impersonatedBy;
         token.mustChangePassword = !!(user as { mustChangePassword?: boolean }).mustChangePassword;
       }
-      // after the password change the flag is read again from the database
-      if (trigger === "update" && token.id) {
-        const [row] = await db.select({ must: users.mustChangePassword }).from(users).where(eq(users.id, token.id as string)).limit(1);
-        token.mustChangePassword = !!row?.must;
+      // The account is read again after a password change and once a minute:
+      // a blocked or deleted user is signed out, a new role or group applies.
+      const now = Date.now();
+      if (token.id && (user || trigger === "update" || now - ((token.checkedAt as number) ?? 0) > 60_000)) {
+        const [row] = await db
+          .select({ must: users.mustChangePassword, role: users.role, groupId: users.groupId, blocked: users.isBlocked, deletedAt: users.deletedAt })
+          .from(users).where(eq(users.id, token.id as string)).limit(1);
+        if (!row || row.blocked || row.deletedAt) return null;
+        token.mustChangePassword = !!row.must;
+        token.role = row.role;
+        token.groupId = row.groupId ?? undefined;
+        token.checkedAt = now;
       }
       return token;
     },

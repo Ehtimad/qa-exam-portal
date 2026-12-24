@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import { parseProctor } from "@/lib/proctor";
 import ExamClient from "./ExamClient";
 import { db } from "@/lib/db";
 import { questions, users } from "@/lib/schema";
@@ -59,6 +60,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
         answers,
         tabSwitches: examSession.tabSwitches,
         elapsedSeconds: examSession.elapsedSeconds,
+        proctor: parseProctor(examSession.proctor),
       }}
       questions={parsedQuestions}
       timeLimitMinutes={timeLimitMinutes}

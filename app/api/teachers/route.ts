@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { users } from "@/lib/schema";
-import { eq, asc } from "drizzle-orm";
+import { and, eq, asc, isNull } from "drizzle-orm";
 
 export async function GET() {
   const teachers = await db
-    .select({ id: users.id, name: users.name, email: users.email })
+    .select({ id: users.id, name: users.name })
     .from(users)
-    .where(eq(users.role, "teacher"))
+    .where(and(eq(users.role, "teacher"), isNull(users.deletedAt)))
     .orderBy(asc(users.name));
 
   return NextResponse.json(

@@ -11,7 +11,7 @@ interface Props {
   email: string;
 }
 
-export default function ProfileForm({ initialName, initialGroupId, email }: Props) {
+export default function ProfileForm({ initialName, initialGroupId, email, canChangeGroup = false }: Props & { canChangeGroup?: boolean }) {
   const [name, setName] = useState(initialName);
   const [groupId, setGroupId] = useState(initialGroupId);
   const [groups, setGroups] = useState<Group[]>([]);
@@ -93,6 +93,7 @@ export default function ProfileForm({ initialName, initialGroupId, email }: Prop
               value={groupId}
               onChange={(e) => setGroupId(e.target.value)}
               required
+              disabled={!!initialGroupId && !canChangeGroup}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="">— Qrup seçin —</option>
@@ -100,6 +101,7 @@ export default function ProfileForm({ initialName, initialGroupId, email }: Prop
                 <option key={g.id} value={g.id}>{g.name}</option>
               ))}
             </select>
+            {!!initialGroupId && !canChangeGroup && <p className="text-xs text-gray-400 mt-1">Qrupu yalnız admin dəyişə bilər.</p>}
           </div>
 
           <div>

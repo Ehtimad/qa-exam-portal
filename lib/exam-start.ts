@@ -87,7 +87,7 @@ export async function buildClassicSession(groupId: string | null, exam: Exam | n
   }
 
   const poolRows = await db
-    .select({ id: questions.id, options: questions.options, similarGroup: questions.similarGroup })
+    .select({ id: questions.id, options: questions.options, similarGroup: questions.similarGroup, difficulty: questions.difficulty })
     .from(questions)
     .where(poolIds.length > 0
       ? and(inArray(questions.id, poolIds), isNull(questions.deletedAt))
@@ -96,7 +96,7 @@ export async function buildClassicSession(groupId: string | null, exam: Exam | n
   const shuffleQs = exam?.shuffleQuestions ?? true;
   const shuffleOpts = exam?.shuffleOptions ?? true;
   const ordered = [...poolRows].sort((a, b) => a.id - b.id);
-  const questionOrder = pickQuestions(ordered, exam?.questionCount ?? null, shuffleQs);
+  const questionOrder = pickQuestions(ordered, exam?.questionCount ?? null, shuffleQs, !!exam?.balanceDifficulty);
 
   const chosen = new Set(questionOrder);
   const optionOrders: Record<string, number[]> = {};

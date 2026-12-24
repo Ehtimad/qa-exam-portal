@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import QuestionsClient from "./QuestionsClient";
 import { canManageQuestions } from "@/lib/rbac";
 
-export default async function AdminQuestionsPage() {
+export default async function AdminQuestionsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q = "" } = await searchParams;
   const session = await auth();
   if (!session || !canManageQuestions(session.user.role)) redirect("/admin");
 
@@ -32,6 +33,7 @@ export default async function AdminQuestionsPage() {
         initialQuestions={parsed}
         isAdmin={isAdmin}
         teachers={teacherList.map((t) => ({ id: t.id, name: t.name ?? t.id }))}
+        initialSearch={q}
       />
     </div>
   );

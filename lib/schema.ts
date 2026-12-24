@@ -16,6 +16,12 @@ export const users = pgTable("users", {
   name:            text("name"),
   email:           text("email").unique().notNull(),
   emailVerified:   timestamp("email_verified", { mode: "date" }),
+  // e-mail confirmation link of a self sign-up (SHA-256 of the token; NULL = confirmed or not needed)
+  emailConfirmHash:    text("email_confirm_hash"),
+  emailConfirmExpires: timestamp("email_confirm_expires", { mode: "date" }),
+  // "forgot password" link
+  resetHash:       text("reset_hash"),
+  resetExpires:    timestamp("reset_expires", { mode: "date" }),
   image:           text("image"),
   password:        text("password"),
   role:            text("role").notNull().default("student"),
@@ -98,6 +104,7 @@ export const exams = pgTable("exams", {
   isActive:         boolean("is_active").notNull().default(false),
   shuffleQuestions: boolean("shuffle_questions").notNull().default(true),
   shuffleOptions:   boolean("shuffle_options").notNull().default(true),
+  balanceDifficulty: boolean("balance_difficulty").notNull().default(false), // same number of easy/medium/hard per student
   targetType:       text("target_type").notNull().default("all"),
   // "all" | "student" | "non-student"
   questionCount:    integer("question_count"),
@@ -133,6 +140,7 @@ export const examSessions = pgTable("exam_sessions", {
   optionOrders:   text("option_orders").notNull(),
   answers:        text("answers").notNull().default("{}"),
   tabSwitches:    integer("tab_switches").notNull().default(0),
+  proctor:        text("proctor"), // JSON lib/proctor.ts
   elapsedSeconds: integer("elapsed_seconds").notNull().default(0),
   startedAt:      timestamp("started_at").notNull().defaultNow(),
   lastActiveAt:   timestamp("last_active_at").notNull().defaultNow(),
@@ -150,6 +158,7 @@ export const examAttempts = pgTable("exam_attempts", {
   totalQuestions: integer("total_questions").notNull(),
   correctAnswers: integer("correct_answers").notNull(),
   tabSwitches:    integer("tab_switches").notNull().default(0),
+  proctor:        text("proctor"), // JSON lib/proctor.ts
   questionOrder:  text("question_order"),
   optionOrders:   text("option_orders"),
   duration:       integer("duration"),

@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { users, groups } from "@/lib/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { publicFormLimit, clientIp } from "@/lib/rate-limit";
+import { verifyCaptcha, CAPTCHA_ERROR } from "@/lib/captcha";
+import { mailConfigured, sendMail, confirmEmail } from "@/lib/mailer";
+import { newToken, siteUrl } from "@/lib/tokens";
 
 const ALLOWED_REGISTER_ROLES = ["student", "teacher"] as const;
 
@@ -18,14 +22,23 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const body = await req.json();
+  // per IP: 3 in 10 minutes; more than 3 in a minute shuts the IP out for an hour
+  const limited = await publicFormLimit("register", clientIp(req.headers));
+  if (limited) return NextResponse.json({ error: limited }, { status: 429 });
+
+  const body = await req.json().catch(() => null);
+  if (!await verifyCaptcha(body?.captchaToken, clientIp(req.headers))) {
+    return NextResponse.json({ error: CAPTCHA_ERROR }, { status: 400 });
+  }
   const parsed = schema.safeParse(body);
 
   if (!parsed.success) {
     return NextResponse.json({ error: "Məlumatlar düzgün deyil" }, { status: 400 });
   }
 
-  const { name, email, password, groupId, teacherId, isStudent, role } = parsed.data;
+  const { name, password, groupId, teacherId, isStudent, role } = parsed.data;
+  const email = parsed.data.email.trim().toLowerCase();
+
 
   if (role === "student" && isStudent && !teacherId) {
     return NextResponse.json({ error: "Tələbə üçün müəllim seçimi məcburidir" }, { status: 400 });
@@ -34,7 +47,7 @@ export async function POST(req: NextRequest) {
   const [existing] = await db
     .select({ id: users.id })
     .from(users)
-    .where(eq(users.email, email))
+    .where(sql`lower(${users.email}) = ${email}`)
     .limit(1);
 
   if (existing) {
@@ -72,7 +85,9 @@ export async function POST(req: NextRequest) {
   const requiresApproval = role === "student" || role === "teacher";
   const emailVerified = requiresApproval ? null : new Date();
 
-  await db.insert(users).values({
+  // with e-mail set up, the address is confirmed by a link before the first sign-in
+  const confirm = mailConfigured() ? newToken() : null;
+  const [created] = await db.insert(users).values({
     name,
     email,
     password: hashed,
@@ -82,7 +97,23 @@ export async function POST(req: NextRequest) {
     teacherId: teacherId ?? null,
     isStudent: role === "student" ? isStudent : false,
     emailVerified,
-  });
+    emailConfirmHash: confirm?.hash ?? null,
+    emailConfirmExpires: confirm ? new Date(Date.now() + 7 * 24 * 3600 * 1000) : null,
+  }).returning({ id: users.id });
 
-  return NextResponse.json({ success: true, requiresApproval }, { status: 201 });
+  let requiresConfirmation = false;
+  if (confirm) {
+    const url = `${siteUrl(req.nextUrl.origin)}/auth/confirm?token=${confirm.token}`;
+    const msg = confirmEmail(name, url);
+    try {
+      await sendMail(email, msg.subject, msg.html, msg.text);
+      requiresConfirmation = true;
+    } catch (e) {
+      // the mail did not go out: do not lock the account behind a link nobody got
+      console.error("[register] confirmation mail failed", e);
+      await db.update(users).set({ emailConfirmHash: null, emailConfirmExpires: null }).where(eq(users.id, created.id));
+    }
+  }
+
+  return NextResponse.json({ success: true, requiresApproval, requiresConfirmation }, { status: 201 });
 }

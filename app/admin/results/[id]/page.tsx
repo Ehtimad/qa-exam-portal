@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { passPctFor } from "@/lib/pass";
+import { parseProctor, proctorFlags } from "@/lib/proctor";
 import { db } from "@/lib/db";
 import { examAttempts, users } from "@/lib/schema";
 import { eq } from "drizzle-orm";
@@ -21,6 +22,8 @@ export default async function AdminResultDetailPage({ params }: { params: Promis
       questionOrder: examAttempts.questionOrder,
       optionOrders: examAttempts.optionOrders,
       score: examAttempts.score,
+      tabSwitches: examAttempts.tabSwitches,
+      proctor: examAttempts.proctor,
       maxScore: examAttempts.maxScore,
       correctAnswers: examAttempts.correctAnswers,
       totalQuestions: examAttempts.totalQuestions,
@@ -85,6 +88,20 @@ export default async function AdminResultDetailPage({ params }: { params: Promis
             </div>
           </div>
         </div>
+
+        {/* Proctoring signals */}
+        {(() => {
+          const flags = proctorFlags(parseProctor(attempt.proctor), attempt.tabSwitches, attempt.totalQuestions);
+          return (
+            <div className={`card mb-6 ${flags.length ? "border-amber-300 bg-amber-50" : ""}`}>
+              <h3 className="font-semibold text-gray-900 mb-2">İmtahan nəzarəti</h3>
+              {flags.length === 0
+                ? <p className="text-sm text-green-700">Şübhəli hərəkət qeydə alınmayıb.</p>
+                : <ul className="text-sm text-amber-800 list-disc pl-5 space-y-0.5">{flags.map((f) => <li key={f}>{f}</li>)}</ul>}
+              <p className="text-xs text-gray-400 mt-2">Bunlar siqnaldır, sübut deyil: qərardan əvvəl tələbə ilə danışın.</p>
+            </div>
+          );
+        })()}
 
         {/* Per-question breakdown */}
         <AttemptBreakdown attempt={attempt} viewer="staff" />
