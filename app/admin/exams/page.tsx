@@ -5,6 +5,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import ExamsClient from "./ExamsClient";
 import { canManageExams } from "@/lib/rbac";
+import { categoryTotals, examCategoryCounts } from "@/lib/exam-categories";
 
 export default async function AdminExamsPage() {
   const session = await auth();
@@ -46,11 +47,21 @@ export default async function AdminExamsPage() {
 
   const allGroups = await db.select().from(groups).orderBy(asc(groups.name));
 
-  const examsWithCount = allExams.map((e) => ({ ...e, questionCount: e.kind === "graded" ? (itemCount[e.id] ?? 0) : (countMap[e.id] ?? 0) }));
+  const isTeacher = session.user.role === "teacher";
+  const [categories, catCounts] = await Promise.all([
+    categoryTotals(isTeacher ? session.user.id : null),
+    examCategoryCounts(allExams.map((e) => e.id)),
+  ]);
+
+  const examsWithCount = allExams.map((e) => ({
+    ...e,
+    questionCount: e.kind === "graded" ? (itemCount[e.id] ?? 0) : (countMap[e.id] ?? 0),
+    categoryCounts: catCounts[e.id] ?? {},
+  }));
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
-      <ExamsClient initialExams={examsWithCount} groups={allGroups} />
+      <ExamsClient initialExams={examsWithCount} groups={allGroups} categories={categories} />
     </div>
   );
 }

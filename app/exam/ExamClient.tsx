@@ -71,17 +71,46 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
     });
   }
 
-  // Auto-save every 30 seconds (includes elapsedSeconds for time resume)
-  const doSave = useCallback(async (ans: Record<string, number[]>, sw: number, elapsedSec: number) => {
+  // Latest answers and time, read by the timers and page-leave handlers
+  // (a closure would keep the values from the moment the page opened).
+  const answersRef = useRef(answers);
+  const elapsedRef = useRef(elapsed);
+  answersRef.current = answers;
+  elapsedRef.current = elapsed;
+
+  const saveBody = () => JSON.stringify({
+    answers: answersRef.current, tabSwitches: tabSwitches.current, elapsedSeconds: elapsedRef.current,
+  });
+
+  // Saves answers and the time used so far, so the exam continues where it stopped.
+  const doSave = useCallback(async () => {
     await fetch("/api/exam/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ answers: ans, tabSwitches: sw, elapsedSeconds: elapsedSec }),
+      body: saveBody(),
+      keepalive: true,
     }).catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // save soon after every answer change
+  useEffect(() => {
+    const t = setTimeout(() => doSave(), 1500);
+    return () => clearTimeout(t);
+  }, [answers, doSave]);
+
+  // save when the page is closed or reloaded
+  useEffect(() => {
+    const onLeave = () => {
+      navigator.sendBeacon?.("/api/exam/save", new Blob([saveBody()], { type: "application/json" }));
+    };
+    window.addEventListener("pagehide", onLeave);
+    return () => window.removeEventListener("pagehide", onLeave);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    saveTimer.current = setInterval(() => doSave(answers, tabSwitches.current, elapsed), 30_000);
+    saveTimer.current = setInterval(() => doSave(), 15_000);
     heartbeatTimer.current = setInterval(() => {
       fetch("/api/user/heartbeat", { method: "POST" }).catch(() => {});
     }, 60_000);
@@ -91,11 +120,6 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
     };
   }, [doSave]);
 
-  // Keep answers ref in sync for save
-  useEffect(() => {
-    // nothing — save is triggered by interval, answers state is captured via closure refresh
-  }, [answers]);
-
   // Tab-switch detection
   useEffect(() => {
     function onVisibilityChange() {
@@ -103,12 +127,12 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
         tabSwitches.current += 1;
         setTabWarn(true);
         setTimeout(() => setTabWarn(false), 3000);
-        doSave(answers, tabSwitches.current, elapsed);
+        doSave();
       }
     }
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
-  }, [answers, doSave]);
+  }, [doSave]);
 
   // Timer — increments from resumed elapsedSeconds
   useEffect(() => {
@@ -133,7 +157,7 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
     setSubmitError("");
     if (saveTimer.current) clearInterval(saveTimer.current);
 
-    const duration = Math.floor((Date.now() - startTime.current) / 1000);
+    const duration = elapsedRef.current;
 
     const res = await fetch("/api/exam/submit", {
       method: "POST",
@@ -152,16 +176,18 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
     }
   }
 
+  // Leave now and continue later: answers and the remaining time are kept,
+  // the clock stands still until the student opens the exam again.
   async function handleExit() {
-    const hasAnswers = Object.values(answers).some((a) => a.length > 0);
-    const msg = hasAnswers
-      ? "İmtahandan çıxmaq istədiyinizə əminsiniz? Cavablarınız saxlanılacaq, sonra davam edə bilərsiniz."
-      : "İmtahandan çıxmaq istədiyinizə əminsiniz? (Heç bir cavab verilmədiyindən cəhd sayılmayacaq)";
-
+    const left = timeLimitMinutes ? Math.max(0, timeLimitMinutes * 60 - elapsedRef.current) : null;
+    const msg = left !== null
+      ? `İmtahandan çıxıb sonra davam etmək istəyirsiniz? Cavablarınız saxlanılır, qalan vaxt (${Math.floor(left / 60)} dəq) yerində qalır.`
+      : "İmtahandan çıxıb sonra davam etmək istəyirsiniz? Cavablarınız saxlanılır.";
     if (!confirm(msg)) return;
-    await doSave(answers, tabSwitches.current, elapsed);
-    await fetch("/api/exam/abandon", { method: "POST" }).catch(() => {});
+    if (saveTimer.current) clearInterval(saveTimer.current);
+    await doSave();
     router.push("/dashboard");
+    router.refresh();
   }
 
   // Time display
@@ -205,7 +231,7 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
               </span>
             )}
             <div className="flex items-center gap-2 ml-auto">
-              <button onClick={handleExit} className="btn-secondary py-1.5 px-3 text-xs">Çıx</button>
+              <button onClick={handleExit} className="btn-secondary py-1.5 px-3 text-xs whitespace-nowrap">Sonra davam et</button>
               <button onClick={handleSubmit} disabled={submitting} className="btn-primary py-2 px-4 sm:px-5">
                 {submitting ? "Göndərilir..." : "Bitir"}
               </button>

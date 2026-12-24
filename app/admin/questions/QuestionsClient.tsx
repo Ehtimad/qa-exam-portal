@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 interface Question {
@@ -113,6 +113,8 @@ export default function QuestionsClient({
 }) {
   const router = useRouter();
   const [questions, setQuestions] = useState(initialQuestions);
+  // take the fresh list after router.refresh() (useState keeps only the first one)
+  useEffect(() => { setQuestions(initialQuestions); }, [initialQuestions]);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [editQ, setEditQ] = useState<Question | null>(null);

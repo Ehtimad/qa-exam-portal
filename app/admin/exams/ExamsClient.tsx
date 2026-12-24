@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -21,6 +21,8 @@ interface Exam {
   endsAt?: Date | string | null;
   kind?: string;
   createdAt: Date | string;
+  /** live questions of the exam per category */
+  categoryCounts?: Record<string, number>;
 }
 
 // <input type="datetime-local"> works in the browser's local time
@@ -38,11 +40,14 @@ function fmtLocal(d: Date | string): string {
 const EMPTY_FORM = {
   title: "", groupId: "", timeLimitMinutes: "" as string | number, drawCount: "" as string | number, startsAt: "", endsAt: "", isActive: false,
   shuffleQuestions: true, shuffleOptions: true,
+  categories: [] as string[],
 };
 
-export default function ExamsClient({ initialExams, groups }: { initialExams: Exam[]; groups: Group[] }) {
+export default function ExamsClient({ initialExams, groups, categories = [] }: { initialExams: Exam[]; groups: Group[]; categories?: { name: string; total: number }[] }) {
   const router = useRouter();
   const [exams, setExams] = useState(initialExams);
+  // take the fresh list after router.refresh() (useState keeps only the first one)
+  useEffect(() => { setExams(initialExams); }, [initialExams]);
   const [editExam, setEditExam] = useState<Exam | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -59,6 +64,8 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
       drawCount: e.drawCount ?? "",
       startsAt: toLocalInput(e.startsAt),
       endsAt: toLocalInput(e.endsAt),
+      // a category counts as chosen when all its questions are in the exam
+      categories: categories.filter((c) => c.total > 0 && (e.categoryCounts?.[c.name] ?? 0) >= c.total).map((c) => c.name),
       isActive: e.isActive,
       shuffleQuestions: e.shuffleQuestions,
       shuffleOptions: e.shuffleOptions,
@@ -81,7 +88,10 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
     if (form.startsAt && form.endsAt && new Date(form.endsAt) <= new Date(form.startsAt)) {
       setSaving(false); setError("Bitmə vaxtı başlamadan sonra olmalıdır"); return;
     }
-    const { drawCount, startsAt, endsAt, ...rest } = form;
+    const { drawCount, startsAt, endsAt, categories: picked, ...rest } = form;
+    const wasFull = editExam ? categories.filter((c) => c.total > 0 && (editExam.categoryCounts?.[c.name] ?? 0) >= c.total).map((c) => c.name) : [];
+    const addCategories = picked.filter((c) => !wasFull.includes(c));
+    const removeCategories = wasFull.filter((c) => !picked.includes(c));
     const payload = {
       ...rest,
       groupId: form.groupId || null,
@@ -91,6 +101,7 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
         // the browser's local time (Baku for the teacher) sent as an exact instant
         startsAt: startsAt ? new Date(startsAt).toISOString() : null,
         endsAt: endsAt ? new Date(endsAt).toISOString() : null,
+        addCategories, removeCategories,
       }),
     };
 
@@ -173,6 +184,11 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
                     </td>
                     <td className="px-3 py-3 text-gray-500">
                       {e.drawCount && e.kind !== "graded" ? `${Math.min(e.drawCount, e.questionCount)} / ${e.questionCount} sual` : `${e.questionCount} sual`}
+                      {e.kind !== "graded" && e.categoryCounts && Object.keys(e.categoryCounts).length > 0 && (
+                        <div className="text-[11px] text-gray-400 mt-0.5">
+                          {Object.entries(e.categoryCounts).map(([k, n]) => `${k} ${n}`).join(" · ")}
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-3">
                       <button onClick={() => toggleActive(e)} disabled={togglingId === e.id}
@@ -233,6 +249,26 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
                   onChange={(e) => setForm({ ...form, timeLimitMinutes: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
               </div>
+              {editExam?.kind !== "graded" && categories.length > 0 && <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Suallar hansı qrupdan götürülsün</label>
+                <div className="flex flex-wrap gap-2">
+                  {categories.map((c) => {
+                    const on = form.categories.includes(c.name);
+                    const inExam = editExam?.categoryCounts?.[c.name] ?? 0;
+                    return (
+                      <label key={c.name} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm cursor-pointer ${on ? "border-blue-500 bg-blue-50 text-blue-800" : "border-gray-300 text-gray-700"}`}>
+                        <input type="checkbox" checked={on}
+                          onChange={(ev) => setForm({ ...form, categories: ev.target.checked ? [...form.categories, c.name] : form.categories.filter((x) => x !== c.name) })} />
+                        {c.name} ({c.total})
+                        {!on && inExam > 0 && <span className="text-xs text-gray-500">· imtahanda {inExam}</span>}
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-gray-500 mt-1">
+                  Seçilən qrupun bütün sualları imtahana düşür. Seçimi götürsəniz, o qrupun sualları imtahandan çıxır. Tək-tək sual seçmək üçün «Suallar» düyməsindən istifadə edin.
+                </p>
+              </div>}
               {editExam?.kind !== "graded" && <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Hər tələbəyə düşən sual sayı (boş = hamısı)</label>
                 <input type="number" min={1} value={form.drawCount}

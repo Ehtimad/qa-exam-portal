@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { examSessions } from "@/lib/schema";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 const schema = z.object({
@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = schema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Yanlış format" }, { status: 400 });
 
@@ -35,7 +35,8 @@ export async function POST(req: NextRequest) {
     updates.tabSwitches = parsed.data.tabSwitches;
   }
   if (parsed.data.elapsedSeconds !== undefined) {
-    updates.elapsedSeconds = parsed.data.elapsedSeconds;
+    // never go back: a late or duplicate save must not give time back
+    updates.elapsedSeconds = sql`GREATEST(${examSessions.elapsedSeconds}, ${parsed.data.elapsedSeconds})`;
   }
 
   await db.update(examSessions).set(updates).where(eq(examSessions.id, existing.id));

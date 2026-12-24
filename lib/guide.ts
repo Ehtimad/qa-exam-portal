@@ -42,7 +42,8 @@ const RULES: Rule[] = [
       "Hər imtahanı yalnız bir dəfə vermək olar.",
       "Eyni anda bir yarımçıq imtahan ola bilər: əvvəlcə onu bitirin, sonra o birinə başlayın.",
       "«Hələ başlamayıb» yazılırsa, imtahan vaxtı gələndə açılacaq.",
-      "Səhifə bağlansa, cavablar itmir: kabinetdən «Davam et» ilə qayıdın.",
+      "«Sonra davam et» düyməsi ilə çıxa bilərsiniz: cavablar saxlanılır, qalan vaxt yerində qalır. Kabinetdən «Davam et» ilə qayıdın.",
+      "Səhifə təsadüfən bağlansa da cavablar və vaxt itmir.",
       "Başqa tab-a keçmək qeydə alınır və müəllim bunu görür.",
     ],
   } },
@@ -133,6 +134,7 @@ const RULES: Rule[] = [
     id: "exam-create", title: "İmtahan yaratmaq", where: "Panel → İmtahanlar → + İmtahan əlavə et",
     steps: [
       "Başlıq yazın və qrup seçin (boş = bütün qruplar).",
+      "«Suallar hansı qrupdan götürülsün»: ISTQB, Automation və s. seçin, seçilən qrupun bütün sualları imtahana düşür. Tək-tək sual üçün siyahıdakı «Suallar» düyməsindən istifadə edin.",
       "Vaxt limiti (dəqiqə) və hər tələbəyə düşən sual sayını yazın. Məsələn, 98 suallıq bazadan 30 sual: hər tələbəyə oxşar qruplardan 30 fərqli sual düşür.",
       "Başlama və bitmə vaxtı: tələbə yalnız bu aralıqda başlaya bilər. Boş qalsa, dərhal açıqdır və limitsiz qalır.",
       "«Aktiv» işarəsi imtahanı tələbələrə göstərir. «Sualları/Variantları qarışdır» hər tələbəyə fərqli ardıcıllıq verir.",

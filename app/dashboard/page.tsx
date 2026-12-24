@@ -11,6 +11,7 @@ import StudentNav from "@/components/StudentNav";
 import { signOut } from "@/lib/auth";
 import Heartbeat from "@/components/Heartbeat";
 import AdsBanner from "@/components/AdsBanner";
+import AutoRefresh from "@/components/AutoRefresh";
 import NotificationBell from "@/components/NotificationBell";
 import NavBadges from "@/components/NavBadges";
 
@@ -101,6 +102,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   return (
     <div className="min-h-screen bg-gray-50">
       <Heartbeat />
+      <AutoRefresh />
       <StudentNav user={session.user} active="/dashboard" />
 
       <div className="max-w-5xl mx-auto px-4 py-8">

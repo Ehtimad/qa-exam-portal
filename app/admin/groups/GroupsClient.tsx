@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 interface Group {
@@ -13,6 +13,8 @@ interface Group {
 export default function GroupsClient({ initialGroups }: { initialGroups: Group[] }) {
   const router = useRouter();
   const [groups, setGroups] = useState(initialGroups);
+  // take the fresh list after router.refresh() (useState keeps only the first one)
+  useEffect(() => { setGroups(initialGroups); }, [initialGroups]);
   const [newName, setNewName] = useState("");
   const [adding, setAdding] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);

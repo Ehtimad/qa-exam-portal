@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { exams, examQuestions, questions, questionGroups, examAttempts, examSessions } from "./schema";
-import { and, eq, or, isNull, inArray, asc, gte, sql } from "drizzle-orm";
+import { and, eq, or, isNull, inArray, asc, desc, gte, sql } from "drizzle-orm";
 import { pickQuestions } from "./exam-pick";
 
 type Exam = typeof exams.$inferSelect;
@@ -141,6 +141,21 @@ export async function startOrResumeClassic(user: { id: string; groupId: string |
       if (list.length > 0) return { ok: false, status: 404, error: "Sizin üçün açıq imtahan yoxdur" };
       if (await hasAttempt(user.id, null)) return { ok: false, status: 409, error: "Siz artıq imtahanda iştirak etmisiniz" };
     }
+  }
+
+  // An exam left with the old «Çıx» button was marked abandoned: continue it
+  // with the same questions, answers and used time instead of starting over.
+  const [left] = await db.select().from(examSessions)
+    .where(and(
+      eq(examSessions.userId, user.id), eq(examSessions.status, "abandoned"),
+      exam ? eq(examSessions.examId, exam.id) : isNull(examSessions.examId),
+    ))
+    .orderBy(desc(examSessions.lastActiveAt))
+    .limit(1);
+  if (left) {
+    const [session] = await db.update(examSessions).set({ status: "in_progress", lastActiveAt: new Date() })
+      .where(eq(examSessions.id, left.id)).returning();
+    return { ok: true, session, exam, resumed: true };
   }
 
   const built = await buildClassicSession(user.groupId, exam);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { exams, examQuestions, questions } from "@/lib/schema";
+import { applyExamCategories } from "@/lib/exam-categories";
 import { eq, asc, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -23,6 +24,8 @@ const updateSchema = z.object({
   shuffleQuestions: z.boolean().optional(),
   shuffleOptions: z.boolean().optional(),
   questionIds: z.array(z.number().int().positive()).optional(),
+  addCategories: z.array(z.string().min(1).max(100)).max(50).optional(),
+  removeCategories: z.array(z.string().min(1).max(100)).max(50).optional(),
 });
 
 async function getExamAndCheckOwnership(id: string, session: { user: { id: string; role: string } }) {
@@ -80,7 +83,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const parsed = updateSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Məlumatlar düzgün deyil" }, { status: 400 });
 
-  const { questionIds, ...examData } = parsed.data;
+  const { questionIds, addCategories = [], removeCategories = [], ...examData } = parsed.data;
   const updates: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(examData)) {
     if (v === undefined) continue;
@@ -96,6 +99,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     if (questionIds.length > 0) {
       await db.insert(examQuestions).values(questionIds.map((qId) => ({ examId: id, questionId: qId })));
     }
+  }
+
+  if (exam.kind !== "graded" && (addCategories.length > 0 || removeCategories.length > 0)) {
+    await applyExamCategories(id, addCategories, removeCategories, session.user.role === "teacher" ? session.user.id : null);
   }
 
   revalidatePath("/admin/exams");

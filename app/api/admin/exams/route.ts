@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { exams, examQuestions, groups } from "@/lib/schema";
+import { applyExamCategories } from "@/lib/exam-categories";
 import { asc, eq, isNull, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -23,6 +24,8 @@ const examSchema = z.object({
   shuffleQuestions: z.boolean().optional(),
   shuffleOptions: z.boolean().optional(),
   questionIds: z.array(z.number().int().positive()).optional(),
+  addCategories: z.array(z.string().min(1).max(100)).max(50).optional(),
+  removeCategories: z.array(z.string().min(1).max(100)).max(50).optional(),
   kind: z.enum(["classic", "graded"]).optional(),
 });
 
@@ -74,7 +77,7 @@ export async function POST(req: NextRequest) {
   const parsed = examSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Məlumatlar düzgün deyil" }, { status: 400 });
 
-  const { title, groupId, timeLimitMinutes, questionCount, startsAt, endsAt, isActive = false, shuffleQuestions = true, shuffleOptions = true, questionIds = [], kind = "classic" } = parsed.data;
+  const { title, groupId, timeLimitMinutes, questionCount, startsAt, endsAt, isActive = false, shuffleQuestions = true, shuffleOptions = true, questionIds = [], kind = "classic", addCategories = [] } = parsed.data;
   const isTeacher = session.user.role === "teacher";
 
   const [exam] = await db.insert(exams).values({
@@ -94,6 +97,9 @@ export async function POST(req: NextRequest) {
 
   if (questionIds.length > 0) {
     await db.insert(examQuestions).values(questionIds.map((qId) => ({ examId: exam.id, questionId: qId })));
+  }
+  if (kind === "classic" && addCategories.length > 0) {
+    await applyExamCategories(exam.id, addCategories, [], isTeacher ? session.user.id : null);
   }
 
   revalidatePath("/admin/exams");
