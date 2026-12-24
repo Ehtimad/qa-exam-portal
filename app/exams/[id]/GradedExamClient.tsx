@@ -261,7 +261,7 @@ export default function GradedExamClient(p: Props) {
       {/* Sticky top bar — the timer is always visible */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-gray-200">
         <div className="max-w-6xl mx-auto px-4 py-2.5 flex items-center gap-3 flex-wrap">
-          <div className="font-semibold text-gray-900 truncate max-w-[40%]">{p.title}</div>
+          <div className="font-semibold text-gray-900 truncate max-w-[60%] sm:max-w-[40%]">{p.title}</div>
           <div className="flex-1" />
           {take ? (
             <>

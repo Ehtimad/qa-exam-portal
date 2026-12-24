@@ -112,7 +112,7 @@ export default function ExamQuestionsClient({
         </button>
       </div>
 
-      <div className="flex gap-3 mb-4">
+      <div className="flex flex-wrap gap-3 mb-4">
         <input type="text" placeholder="Sual axtar..." value={search} onChange={(e) => setSearch(e.target.value)}
           className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 flex-1 max-w-sm" />
         <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)}

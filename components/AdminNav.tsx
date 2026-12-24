@@ -7,6 +7,7 @@ import {
   canGiveFeedback, canManageForms, canViewStudents,
 } from "@/lib/rbac";
 import NavBadges from "./NavBadges";
+import NavMenu from "./NavMenu";
 
 export default async function AdminNav({ current }: { current?: string }) {
   const session = await auth();
@@ -18,12 +19,12 @@ export default async function AdminNav({ current }: { current?: string }) {
   }
 
   return (
-    <nav className="bg-white border-b border-gray-200 px-4 py-3">
+    <nav className="bg-white border-b border-gray-200 px-4 py-3 relative">
       <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
-        <div className="flex items-center gap-4 flex-wrap">
-          <span className="font-semibold text-gray-900 flex-shrink-0">
-            {role === "teacher" ? "Müəllim Paneli" : "Admin Panel"}
-          </span>
+        <span className="font-semibold text-gray-900 flex-shrink-0 md:mr-2">
+          {role === "teacher" ? "Müəllim Paneli" : "Admin Panel"}
+        </span>
+        <NavMenu align="start">
           <Link href="/admin"             className={lc("dashboard")}>Dashboard</Link>
           {canViewStudents(role)    && <Link href="/admin/users"          className={lc("users")}>İstifadəçilər</Link>}
           {canViewResults(role)     && <Link href="/admin/results"        className={lc("results")}>Nəticələr</Link>}
@@ -43,10 +44,10 @@ export default async function AdminNav({ current }: { current?: string }) {
             msgHref="/messages"
             linkClass={`text-sm font-medium ${current === "messages" ? "text-blue-600" : "text-gray-600 hover:text-gray-900"}`}
           />
-        </div>
-        <form action={async () => { "use server"; await signOut({ redirectTo: "/" }); }}>
-          <button type="submit" className="btn-secondary text-sm py-1.5 px-3 flex-shrink-0">Çıxış</button>
-        </form>
+          <form className="md:ml-auto" action={async () => { "use server"; await signOut({ redirectTo: "/" }); }}>
+            <button type="submit" className="btn-secondary text-sm py-1.5 px-3 flex-shrink-0">Çıxış</button>
+          </form>
+        </NavMenu>
       </div>
     </nav>
   );

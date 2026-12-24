@@ -15,7 +15,7 @@ export default async function AttemptBreakdown({ attempt, viewer }: { attempt: B
           <div key={q.id} className={`card border-l-4 ${border}`}>
             <div className="flex items-start justify-between gap-4 mb-3">
               <div className="flex items-start gap-2">
-                <span className="text-sm font-medium text-gray-400 min-w-[2rem]">{idx + 1}.</span>
+                <span className="text-sm font-medium text-gray-400 min-w-[1.5rem] sm:min-w-[2rem]">{idx + 1}.</span>
                 <p className="text-sm font-medium text-gray-900 whitespace-pre-wrap">{q.text}</p>
               </div>
               <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${badge}`}>
@@ -23,7 +23,7 @@ export default async function AttemptBreakdown({ attempt, viewer }: { attempt: B
               </span>
             </div>
 
-            <div className="space-y-1.5 ml-8">
+            <div className="space-y-1.5 sm:ml-8">
               {q.options.map((option, oi) => {
                 const userPicked = given.includes(oi);
                 const isRight = q.correctAnswers.includes(oi);
@@ -42,7 +42,7 @@ export default async function AttemptBreakdown({ attempt, viewer }: { attempt: B
             </div>
 
             {q.explanation && (status !== "correct" || viewer === "staff") && (
-              <div className="ml-8 mt-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+              <div className="sm:ml-8 mt-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
                 <p className="text-xs font-semibold text-amber-700 mb-1">İzahat:</p>
                 <p className="text-sm text-amber-800 whitespace-pre-wrap">{q.explanation}</p>
               </div>

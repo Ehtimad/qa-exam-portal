@@ -6,6 +6,7 @@ import { findActiveClassicExam } from "@/lib/exam-start";
 import { countGroups, EXAM_MAX_SCORE } from "@/lib/exam-pick";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import StudentNav from "@/components/StudentNav";
 import { signOut } from "@/lib/auth";
 import Heartbeat from "@/components/Heartbeat";
 import AdsBanner from "@/components/AdsBanner";
@@ -57,57 +58,30 @@ export default async function DashboardPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Heartbeat />
-      <nav className="bg-white border-b border-gray-200 px-4 py-3">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <Link href="/dashboard" className="font-semibold text-gray-900">QA Exam Portal</Link>
-          <div className="flex items-center gap-3">
-            <Link href="/exams" className="text-sm text-gray-600 hover:text-gray-900 font-medium">İmtahanlarım</Link>
-            <Link href="/dashboard/materials" className="text-sm text-gray-600 hover:text-gray-900 font-medium">Materiallar</Link>
-            <Link href="/dashboard/surveys" className="text-sm text-gray-600 hover:text-gray-900 font-medium">Sorğular</Link>
-            <Link href="/dashboard/feedback" className="text-sm text-gray-600 hover:text-gray-900 font-medium">Rəylər</Link>
-            <NavBadges userId={session.user.id} msgHref="/messages" linkClass="text-sm text-gray-600 hover:text-gray-900 font-medium" />
-            <NotificationBell userId={session.user.id} />
-            <span className="text-sm text-gray-500">{session.user.name}</span>
-            {session.user.impersonatedBy && (
-              <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-lg font-medium">
-                Admin görünüşü
-              </span>
-            )}
-            <Link href="/profile" className="text-sm text-blue-600 hover:text-blue-700 font-medium">Məlumatlarım</Link>
-            {session.user.role === "admin" && (
-              <Link href="/admin" className="text-sm bg-purple-600 text-white px-3 py-1.5 rounded-lg hover:bg-purple-700 transition-colors">
-                Admin Panel
-              </Link>
-            )}
-            <form action={async () => { "use server"; await signOut({ redirectTo: "/" }); }}>
-              <button type="submit" className="btn-secondary text-sm py-1.5 px-3">Çıxış</button>
-            </form>
-          </div>
-        </div>
-      </nav>
+      <StudentNav user={session.user} active="/dashboard" />
 
       <div className="max-w-5xl mx-auto px-4 py-8">
         <AdsBanner />
 
         <h1 className="text-2xl font-bold text-gray-900 mb-6">Şəxsi Kabinet</h1>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-          <div className="card text-center">
-            <div className="text-3xl font-bold text-blue-600">{attempts.length}</div>
-            <div className="text-gray-500 text-sm mt-1">İmtahan cəhdi</div>
+        <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-6 sm:mb-8">
+          <div className="card text-center !p-3 sm:!p-6">
+            <div className="text-2xl sm:text-3xl font-bold text-blue-600">{attempts.length}</div>
+            <div className="text-gray-500 text-xs sm:text-sm mt-1">İmtahan cəhdi</div>
           </div>
-          <div className="card text-center">
-            <div className="text-3xl font-bold text-green-600">{hasAttempt ? `${bestPct}%` : "–"}</div>
-            <div className="text-gray-500 text-sm mt-1">Ən yüksək nəticə</div>
+          <div className="card text-center !p-3 sm:!p-6">
+            <div className="text-2xl sm:text-3xl font-bold text-green-600">{hasAttempt ? `${bestPct}%` : "–"}</div>
+            <div className="text-gray-500 text-xs sm:text-sm mt-1">Ən yüksək nəticə</div>
           </div>
-          <div className="card text-center">
-            <div className="text-3xl font-bold text-purple-600">{EXAM_MAX_SCORE}</div>
-            <div className="text-gray-500 text-sm mt-1">Maksimum bal</div>
+          <div className="card text-center !p-3 sm:!p-6">
+            <div className="text-2xl sm:text-3xl font-bold text-purple-600">{EXAM_MAX_SCORE}</div>
+            <div className="text-gray-500 text-xs sm:text-sm mt-1">Maksimum bal</div>
           </div>
         </div>
 
         <div className="card mb-8">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-semibold text-gray-900">{examInfo?.title ?? "İmtahan"}</h2>
               <p className="text-gray-500 text-sm mt-1">
@@ -117,21 +91,21 @@ export default async function DashboardPage() {
               </p>
             </div>
             {hasAttempt ? (
-              <div className="text-right">
+              <div className="sm:text-right">
                 <span className="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-500">
                   İştirak etdiniz
                 </span>
                 <p className="text-xs text-gray-400 mt-1">Yenidən iştirak mümkün deyil</p>
               </div>
             ) : hasActiveSession ? (
-              <div className="text-right">
+              <div className="sm:text-right">
                 <Link href="/exam" className="btn-primary bg-amber-600 hover:bg-amber-700">
                   Davam et →
                 </Link>
                 <p className="text-xs text-amber-600 mt-1">Yarımçıq imtahan var</p>
               </div>
             ) : (
-              <Link href="/exam" className="btn-primary">
+              <Link href="/exam" className="btn-primary text-center">
                 İmtahana başla →
               </Link>
             )}

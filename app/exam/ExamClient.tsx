@@ -191,23 +191,25 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
       )}
 
       <header className="bg-white border-b border-gray-200 px-4 py-3 sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="font-semibold text-gray-900">{examTitle || "QA İmtahan"}</div>
-          <div className="flex items-center gap-4 text-sm">
-            <span className="text-gray-500">{answeredCount}/{orderedQuestions.length} cavablandı</span>
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="font-semibold text-gray-900 truncate min-w-0 flex-1 basis-full sm:basis-auto">{examTitle || "QA İmtahan"}</div>
+          <div className="flex items-center gap-2 sm:gap-4 text-sm w-full sm:w-auto">
+            <span className="text-gray-500 whitespace-nowrap">{answeredCount}/{orderedQuestions.length}<span className="hidden sm:inline"> cavablandı</span></span>
             {timeLimitMinutes && (
-              <span className="text-xs text-gray-400">Qalan vaxt:</span>
+              <span className="text-xs text-gray-400 hidden sm:inline">Qalan vaxt:</span>
             )}
             <span className={`font-mono font-medium tabular-nums ${timeColor}`}>{timeDisplay}</span>
             {tabSwitches.current > 0 && (
-              <span className="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded">
+              <span className="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded whitespace-nowrap">
                 Tab: {tabSwitches.current}×
               </span>
             )}
-            <button onClick={handleExit} className="btn-secondary py-1.5 px-3 text-xs">Çıx</button>
-            <button onClick={handleSubmit} disabled={submitting} className="btn-primary py-2 px-5">
-              {submitting ? "Göndərilir..." : "Bitir"}
-            </button>
+            <div className="flex items-center gap-2 ml-auto">
+              <button onClick={handleExit} className="btn-secondary py-1.5 px-3 text-xs">Çıx</button>
+              <button onClick={handleSubmit} disabled={submitting} className="btn-primary py-2 px-4 sm:px-5">
+                {submitting ? "Göndərilir..." : "Bitir"}
+              </button>
+            </div>
           </div>
         </div>
         <div className="max-w-6xl mx-auto mt-2">

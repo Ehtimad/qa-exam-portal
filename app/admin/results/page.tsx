@@ -97,7 +97,7 @@ export default async function AdminResultsPage({
           ))}
         </div>
 
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <Suspense>
             <ResultsFilterBar groups={groups} />
           </Suspense>

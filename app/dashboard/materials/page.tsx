@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { materials } from "@/lib/schema";
 import { and, eq, isNull, lte, or, gte } from "drizzle-orm";
 import Link from "next/link";
+import StudentNav from "@/components/StudentNav";
 import { signOut } from "@/lib/auth";
 import NotificationBell from "@/components/NotificationBell";
 import NavBadges from "@/components/NavBadges";
@@ -34,24 +35,7 @@ export default async function MaterialsPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white border-b border-gray-200 px-4 py-3">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link href="/dashboard" className="font-semibold text-gray-900">QA Exam Portal</Link>
-            <Link href="/dashboard/materials" className="text-sm font-medium text-blue-600">Materiallar</Link>
-            <NavBadges userId={session.user.id} msgHref="/messages"
-              linkClass="text-sm text-gray-600 hover:text-gray-900 font-medium" />
-          </div>
-          <div className="flex items-center gap-3">
-            <NotificationBell userId={session.user.id} />
-            <span className="text-sm text-gray-500">{session.user.name}</span>
-            <Link href="/profile" className="text-sm text-blue-600 hover:text-blue-700 font-medium">Məlumatlarım</Link>
-            <form action={async () => { "use server"; await signOut({ redirectTo: "/" }); }}>
-              <button type="submit" className="btn-secondary text-sm py-1.5 px-3">Çıxış</button>
-            </form>
-          </div>
-        </div>
-      </nav>
+      <StudentNav user={session.user} active="/dashboard/materials" />
 
       <div className="max-w-3xl mx-auto px-4 py-8">
         <div className="flex items-center gap-3 mb-6">
