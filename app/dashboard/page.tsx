@@ -32,7 +32,7 @@ function rank(c: ExamCard): number {
 /** Every active exam of the student's group with its status for this student. */
 async function getExamCards(userId: string, groupId: string | null, activeExamId: string | null): Promise<ExamCard[]> {
   try {
-    const list = await listClassicExamsForGroup(groupId);
+    const list = await listClassicExamsForGroup(groupId, userId);
     if (list.length === 0) return [];
     const ids = list.map((e) => e.id);
     const rows = await db.select({ examId: examQuestions.examId, id: questions.id, similarGroup: questions.similarGroup })

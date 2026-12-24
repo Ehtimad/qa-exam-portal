@@ -5,6 +5,7 @@ import { teacherForms, teacherFormAnswers } from "@/lib/schema";
 import { eq, desc } from "drizzle-orm";
 import { canManageForms } from "@/lib/rbac";
 import { initDatabase } from "@/lib/init-db";
+import { idsColumn, parseIds } from "@/lib/targets";
 
 export async function GET() {
   await initDatabase();
@@ -27,7 +28,8 @@ export async function GET() {
       .select({ id: teacherFormAnswers.id })
       .from(teacherFormAnswers)
       .where(eq(teacherFormAnswers.formId, f.id));
-    return { ...f, answerCount: answers.length };
+    // questions and target groups are stored as JSON text
+    return { ...f, questions: JSON.parse(f.questions || "[]"), targetGroups: parseIds(f.targetGroups), answerCount: answers.length };
   }));
 
   return NextResponse.json({ forms: withCounts });
@@ -40,9 +42,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const { title, description, questions } = await req.json() as {
+  const { title, description, questions, targetGroups } = await req.json() as {
     title: string;
     description?: string;
+    targetGroups?: string[];
     questions: { text: string; type: "single" | "multiple" | "open"; options?: string[] }[];
   };
 
@@ -54,6 +57,7 @@ export async function POST(req: NextRequest) {
     title:       title.trim(),
     description: description?.trim() || null,
     questions:   JSON.stringify(questions),
+    targetGroups: idsColumn(targetGroups),
     isActive:    true,
   }).returning({ id: teacherForms.id });
 

@@ -4,6 +4,7 @@ import { materials } from "@/lib/schema";
 import { canManageMaterials } from "@/lib/rbac";
 import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { idsColumn } from "@/lib/targets";
 
 async function getMaterialAndCheckOwnership(id: string, session: { user: { id: string; role: string } }) {
   const [m] = await db.select().from(materials).where(eq(materials.id, id)).limit(1);
@@ -24,14 +25,15 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (forbidden) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!m) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const { title, contentUrl, groupId, startDate, endDate } = await req.json();
+  const { title, contentUrl, groupId, groupIds, startDate, endDate } = await req.json();
 
   const [row] = await db
     .update(materials)
     .set({
       title,
       contentUrl,
-      groupId: groupId || null,
+      groupId: null,
+      targetGroups: idsColumn(Array.isArray(groupIds) ? groupIds : groupId ? [groupId] : []),
       startDate: startDate ? new Date(startDate) : undefined,
       endDate: endDate ? new Date(endDate) : null,
     })

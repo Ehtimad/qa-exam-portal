@@ -1,4 +1,4 @@
-# QA Exam Portal — Tam Sənədləşmə (v21)
+# QA Exam Portal — Tam Sənədləşmə (v22)
 
 > **Canlı:** https://exam-portal-nine-azure.vercel.app  
 > **Repo:** GitHub — Ehtimad/qa-exam-portal  
@@ -7,6 +7,15 @@
 ---
 
 ## Changelog
+
+### v22 (2026-12-24) — Çoxlu hədəf, sorğu redaktəsi, fərdi imtahan
+- Mesajı yalnız yazan şəxs redaktə və ya silə bilər (admin də başqasının mesajını dəyişmir).
+- Sorğular redaktə olunur və bir neçə qrupa göndərilir (`teacher_forms.target_groups`); boş = müəllimin öz tələbələri / adminin sorğusu hamıya. Siyahıda sual sayı düzgün göstərilir.
+- Bildiriş bir neçə qrupa və ya bir neçə istifadəçiyə birdən göndərilir (hər hədəfə ayrıca qeyd).
+- Elan (`advertisements.target_groups`) və material (`materials.target_groups`) bir neçə qrupa verilir; köhnə tək `group_id` də işləyir.
+- Klassik imtahan qrup daxilində seçilmiş tələbələrə yönləndirilə bilər (`exams.target_users`).
+- Hədəf siyahıları JSON mətn kimi saxlanılır (`lib/targets.ts`). `INIT_VERSION` = v21-1.
+- Pusher açarı yoxdursa və ya xidmət cavab vermirsə, mesaj/bildiriş sorğusu artıq xəta vermir (`lib/pusher.ts`).
 
 ### v21 (2026-12-24) — Rollar, keçid faizi, tələbə öz qrupunda
 - **Panel → Rollar** (yalnız admin): hər rolun icazələri cədvəldə seçilir, `app_meta.role_permissions`-da saxlanır (`lib/permissions.ts` — siyahı və standartlar, `lib/settings.ts` — 10 s keş). Admin həmişə hər şeyi edir. `auth()` hər sorğuda icazələri yeniləyir, bütün `can…()` yoxlamaları onları istifadə edir.

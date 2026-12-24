@@ -2,6 +2,7 @@ import { db } from "./db";
 import { exams, examQuestions, questions, questionGroups, examAttempts, examSessions } from "./schema";
 import { and, eq, or, isNull, inArray, asc, desc, gte, sql } from "drizzle-orm";
 import { pickQuestions } from "./exam-pick";
+import { parseIds } from "./targets";
 
 type Exam = typeof exams.$inferSelect;
 
@@ -21,9 +22,12 @@ export function examWindowState(exam: Pick<Exam, "startsAt" | "endsAt">, now = n
   return "open";
 }
 
-/** Active classic exams a student of this group can see: the group's own and the global ones. */
-export async function listClassicExamsForGroup(groupId: string | null): Promise<Exam[]> {
-  return db
+/**
+ * Active classic exams a student of this group can see: the group's own and the
+ * global ones. An exam meant for chosen students only is left out for the others.
+ */
+export async function listClassicExamsForGroup(groupId: string | null, userId?: string): Promise<Exam[]> {
+  const list = await db
     .select()
     .from(exams)
     .where(and(
@@ -33,6 +37,10 @@ export async function listClassicExamsForGroup(groupId: string | null): Promise<
       groupId ? or(eq(exams.groupId, groupId), isNull(exams.groupId)) : isNull(exams.groupId),
     ))
     .orderBy(asc(exams.startsAt), asc(exams.createdAt));
+  return list.filter((e) => {
+    const only = parseIds(e.targetUsers);
+    return only.length === 0 || (!!userId && only.includes(userId));
+  });
 }
 
 /** Kept for callers that need one exam: the first open one, a group exam before a global one. */
@@ -122,7 +130,7 @@ export async function startOrResumeClassic(user: { id: string; groupId: string |
     return { ok: false, status: 409, error: `Əvvəlcə yarımçıq imtahanı bitirin${exam ? `: «${exam.title}»` : ""}` };
   }
 
-  const list = await listClassicExamsForGroup(user.groupId);
+  const list = await listClassicExamsForGroup(user.groupId, user.id);
   let exam: Exam | null = null;
 
   if (examId) {

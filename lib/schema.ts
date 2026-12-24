@@ -102,6 +102,7 @@ export const exams = pgTable("exams", {
   questionCount:    integer("question_count"),
   startsAt:         timestamp("starts_at", { withTimezone: true }),  // optional window: students can start only between
   endsAt:           timestamp("ends_at", { withTimezone: true }),    // startsAt and endsAt (null = no limit)
+  targetUsers:      text("target_users"),  // JSON user ids: only these students (null = whole group)
   // classic only: questions drawn per student (one per similar group); null = every attached question
   kind:             text("kind").notNull().default("classic"),
   // "classic" = old group-based test flow | "graded" = per-student access, open questions, manual grading
@@ -160,7 +161,8 @@ export const materials = pgTable("materials", {
   title:      text("title").notNull(),
   contentUrl: text("content_url").notNull(),
   groupId:    text("group_id").references(() => groups.id, { onDelete: "cascade" }),
-  // null = all groups
+  // null = all groups (old single-group field; new materials use targetGroups)
+  targetGroups: text("target_groups"), // JSON group ids (null with groupId null = all groups)
   startDate:  timestamp("start_date").notNull().defaultNow(),
   endDate:    timestamp("end_date"),  // null = no expiry
   createdBy:  text("created_by").references(() => users.id, { onDelete: "set null" }),
@@ -200,6 +202,7 @@ export const advertisements = pgTable("advertisements", {
   content:    text("content").notNull(),
   targetRole: text("target_role").notNull().default("all"),
   // "all" | "student" | specific role
+  targetGroups: text("target_groups"), // JSON group ids (null = every group)
   isActive:   boolean("is_active").notNull().default(true),
   createdAt:  timestamp("created_at").notNull().defaultNow(),
 });
@@ -229,6 +232,7 @@ export const teacherForms = pgTable("teacher_forms", {
   description: text("description"),
   isActive:    boolean("is_active").notNull().default(true),
   questions:   text("questions").notNull().default("[]"), // JSON: FormQuestion[]
+  targetGroups: text("target_groups"), // JSON group ids (null = all of the author's students)
   createdAt:   timestamp("created_at").notNull().defaultNow(),
 });
 

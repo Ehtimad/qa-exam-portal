@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ROLE_LABELS } from "@/lib/rbac";
+import MultiSelect from "@/components/MultiSelect";
 
 interface Ad {
   id: string;
@@ -9,10 +10,11 @@ interface Ad {
   content: string;
   targetRole: string;
   isActive: boolean;
+  targetGroups: string[];
   createdAt: string;
 }
 
-const empty = { title: "", content: "", targetRole: "all", isActive: true };
+const empty = { title: "", content: "", targetRole: "all", isActive: true, targetGroups: [] as string[] };
 const TARGET_ROLES = ["all", "student", "admin", "manager", "reporter", "worker", "teacher"];
 
 export default function AdsClient() {
@@ -21,6 +23,8 @@ export default function AdsClient() {
   const [editing, setEditing] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [groups, setGroups] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => { fetch("/api/groups").then((r) => r.json()).then(setGroups).catch(() => {}); }, []);
 
   async function load() {
     const res = await fetch("/api/admin/advertisements");
@@ -31,7 +35,7 @@ export default function AdsClient() {
 
   function startEdit(a: Ad) {
     setEditing(a.id);
-    setForm({ title: a.title, content: a.content, targetRole: a.targetRole, isActive: a.isActive });
+    setForm({ title: a.title, content: a.content, targetRole: a.targetRole, isActive: a.isActive, targetGroups: a.targetGroups ?? [] });
   }
 
   function cancelEdit() { setEditing(null); setForm(empty); setError(""); }
@@ -92,10 +96,16 @@ export default function AdsClient() {
               <textarea value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} rows={3}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" />
             </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Qruplar <span className="text-gray-400 font-normal">(boş = hamı; seçsəniz, yalnız bu qrupların tələbələri görür)</span></label>
+              <MultiSelect placeholder="Bütün qruplar" value={form.targetGroups}
+                onChange={(v) => setForm({ ...form, targetGroups: v, targetRole: v.length ? "student" : form.targetRole })}
+                options={groups.map((g) => ({ value: g.id, label: g.name }))} />
+            </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Hədəf rol</label>
-                <select value={form.targetRole} onChange={(e) => setForm({ ...form, targetRole: e.target.value })}
+                <select value={form.targetRole} disabled={form.targetGroups.length > 0} onChange={(e) => setForm({ ...form, targetRole: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                   {TARGET_ROLES.map((r) => (
                     <option key={r} value={r}>{r === "all" ? "Hamı" : (ROLE_LABELS[r] ?? r)}</option>
@@ -140,7 +150,9 @@ export default function AdsClient() {
                     <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{a.content}</p>
                   </td>
                   <td className="px-4 py-3 text-gray-500">
-                    {a.targetRole === "all" ? "Hamı" : (ROLE_LABELS[a.targetRole] ?? a.targetRole)}
+                    {a.targetGroups?.length
+                      ? a.targetGroups.map((id) => groups.find((g) => g.id === id)?.name ?? "?").join(", ")
+                      : a.targetRole === "all" ? "Hamı" : (ROLE_LABELS[a.targetRole] ?? a.targetRole)}
                   </td>
                   <td className="px-4 py-3">
                     <button onClick={() => toggleActive(a)}

@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import MultiSelect from "@/components/MultiSelect";
 
 interface NotifRow {
   id: string;
   title: string;
   message: string;
   type: string;
+  groupId?: string | null;
+  userId?: string | null;
   createdAt: string;
 }
 
@@ -20,8 +23,8 @@ export default function NotificationsAdminClient() {
   const [type, setType] = useState<"all" | "group" | "individual">("all");
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
-  const [groupId, setGroupId] = useState("");
-  const [userId, setUserId] = useState("");
+  const [groupIds, setGroupIds] = useState<string[]>([]);
+  const [userIds, setUserIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
@@ -54,18 +57,19 @@ export default function NotificationsAdminClient() {
   async function send() {
     setError(""); setSuccess("");
     if (!title || !message) { setError("Başlıq və mətn tələb olunur"); return; }
-    if (type === "group" && !groupId) { setError("Qrup seçin"); return; }
-    if (type === "individual" && !userId) { setError("İstifadəçi seçin"); return; }
+    if (type === "group" && groupIds.length === 0) { setError("Ən az bir qrup seçin"); return; }
+    if (type === "individual" && userIds.length === 0) { setError("Ən az bir istifadəçi seçin"); return; }
     setLoading(true);
     const res = await fetch("/api/admin/notifications", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, message, type, groupId: groupId || undefined, userId: userId || undefined }),
+      body: JSON.stringify({ title, message, type, groupIds: type === "group" ? groupIds : undefined, userIds: type === "individual" ? userIds : undefined }),
     });
     setLoading(false);
     if (res.ok) {
-      setSuccess("Bildiriş göndərildi!");
-      setTitle(""); setMessage(""); setGroupId(""); setUserId("");
+      const d = await res.json().catch(() => ({}));
+      setSuccess(d.sent > 1 ? `Bildiriş ${d.sent} ünvana göndərildi!` : "Bildiriş göndərildi!");
+      setTitle(""); setMessage(""); setGroupIds([]); setUserIds([]);
       load();
     } else {
       const d = await res.json();
@@ -84,30 +88,24 @@ export default function NotificationsAdminClient() {
             <select value={type} onChange={(e) => setType(e.target.value as typeof type)}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
               <option value="all">Hamıya</option>
-              <option value="group">Qrupa</option>
-              <option value="individual">Fərdi istifadəçiyə</option>
+              <option value="group">Qruplara</option>
+              <option value="individual">Seçilmiş istifadəçilərə</option>
             </select>
           </div>
 
           {type === "group" && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Qrup</label>
-              <select value={groupId} onChange={(e) => setGroupId(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="">— Qrup seçin —</option>
-                {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Qruplar <span className="text-gray-400 font-normal">(bir neçəsini seçmək olar)</span></label>
+              <MultiSelect placeholder="Qrup seçin" value={groupIds} onChange={setGroupIds}
+                options={groups.map((g) => ({ value: g.id, label: g.name }))} />
             </div>
           )}
 
           {type === "individual" && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">İstifadəçi</label>
-              <select value={userId} onChange={(e) => setUserId(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="">— İstifadəçi seçin —</option>
-                {users.map((u) => <option key={u.id} value={u.id}>{u.name ?? u.email}</option>)}
-              </select>
+              <label className="block text-sm font-medium text-gray-700 mb-1">İstifadəçilər <span className="text-gray-400 font-normal">(bir neçəsini seçmək olar)</span></label>
+              <MultiSelect placeholder="İstifadəçi seçin" value={userIds} onChange={setUserIds}
+                options={users.map((u) => ({ value: u.id, label: u.name || u.email, note: u.name ? u.email : undefined }))} />
             </div>
           )}
 
@@ -143,7 +141,7 @@ export default function NotificationsAdminClient() {
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
                 <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">
-                  {n.type === "all" ? "Hamıya" : n.type === "group" ? "Qrupa" : "Fərdi"}
+                  {n.type === "all" ? "Hamıya" : n.type === "group" ? (groups.find((g) => g.id === n.groupId)?.name ?? "Qrupa") : (users.find((u) => u.id === n.userId)?.name ?? "Fərdi")}
                 </span>
                 <button
                   onClick={() => deleteNotif(n.id)}

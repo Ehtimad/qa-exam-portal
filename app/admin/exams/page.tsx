@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { exams, examQuestions, examItems, groups } from "@/lib/schema";
+import { exams, examQuestions, examItems, groups, users } from "@/lib/schema";
+import { parseIds } from "@/lib/targets";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import ExamsClient from "./ExamsClient";
@@ -19,6 +20,7 @@ export default async function AdminExamsPage() {
     drawCount: exams.questionCount,
     startsAt: exams.startsAt,
     endsAt: exams.endsAt,
+    targetUsers: exams.targetUsers,
     isActive: exams.isActive,
     shuffleQuestions: exams.shuffleQuestions,
     shuffleOptions: exams.shuffleOptions,
@@ -53,15 +55,22 @@ export default async function AdminExamsPage() {
     examCategoryCounts(allExams.map((e) => e.id)),
   ]);
 
+  // students an exam can be sent to (a teacher: their own students)
+  const students = await db.select({ id: users.id, name: users.name, email: users.email, groupId: users.groupId })
+    .from(users)
+    .where(and(eq(users.role, "student"), isNull(users.deletedAt), isTeacher ? eq(users.teacherId, session.user.id) : undefined))
+    .orderBy(asc(users.name));
+
   const examsWithCount = allExams.map((e) => ({
     ...e,
+    targetUsers: parseIds(e.targetUsers),
     questionCount: e.kind === "graded" ? (itemCount[e.id] ?? 0) : (countMap[e.id] ?? 0),
     categoryCounts: catCounts[e.id] ?? {},
   }));
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
-      <ExamsClient initialExams={examsWithCount} groups={allGroups} categories={categories} />
+      <ExamsClient initialExams={examsWithCount} groups={allGroups} categories={categories} students={students} />
     </div>
   );
 }

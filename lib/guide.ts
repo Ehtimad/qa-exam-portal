@@ -145,6 +145,7 @@ const RULES: Rule[] = [
     id: "exam-create", title: "İmtahan yaratmaq", where: "Panel → İmtahan → İmtahanlar → + İmtahan əlavə et",
     steps: [
       "Başlıq yazın və qrup seçin (boş = bütün qruplar).",
+      "«Tələbələr»: imtahanı qrupdakı bir və ya bir neçə tələbəyə ayrıca göndərmək üçün onları seçin. Boş qalsa, bütün qrup görür.",
       "«Suallar hansı qrupdan götürülsün» siyahısından ISTQB, Automation və s. seçin, seçilən qrupun bütün sualları imtahana düşür. Tək-tək sual üçün siyahıdakı «Suallar» düyməsindən istifadə edin.",
       "Vaxt limiti (dəqiqə) və hər tələbəyə düşən sual sayını yazın. Məsələn, 98 suallıq bazadan 30 sual: hər tələbəyə oxşar qruplardan 30 fərqli sual düşür.",
       "Başlama və bitmə vaxtı: tələbə yalnız bu aralıqda başlaya bilər. Boş qalsa, dərhal açıqdır və limitsiz qalır.",
@@ -178,19 +179,22 @@ const RULES: Rule[] = [
   } },
   { show: canManageMaterials, section: {
     id: "materials", title: "Materiallar", where: "Panel → Məzmun → Materiallar",
-    steps: ["Material əlavə edin, qrup seçin (boş = hamı) və göstərilmə tarixlərini qoyun."],
+    steps: ["Material əlavə edin, bir və ya bir neçə qrup seçin (boş = hamı) və göstərilmə tarixlərini qoyun."],
   } },
   { show: canSendNotifications, section: {
     id: "notify", title: "Bildirişlər", where: "Panel → Məzmun → Bildirişlər",
-    steps: ["Bildirişi hamıya, bir qrupa və ya bir istifadəçiyə göndərin. Tələbə onu 🔔 işarəsində görür."],
+    steps: ["Bildirişi hamıya, bir neçə qrupa və ya bir neçə istifadəçiyə birdən göndərin. Tələbə onu 🔔 işarəsində görür."],
   } },
   { show: canManageAds, section: {
     id: "ads", title: "Elanlar", where: "Panel → Məzmun → Elanlar",
-    steps: ["Kabinetin yuxarısında görünən elanı yaradın, hədəf rolu seçin, aktiv/deaktiv edin."],
+    steps: ["Kabinetin yuxarısında görünən elanı yaradın, hədəf rolu və ya qrupları seçin (qrup seçilsə, yalnız o qrupların tələbələri görür), aktiv/deaktiv edin."],
   } },
   { show: canManageForms, section: {
     id: "forms", title: "Sorğular", where: "Panel → Rəy → Sorğular",
-    steps: ["Tək seçimli, çox seçimli və ya açıq suallı sorğu yaradın. Cavablara burada baxın."],
+    steps: [
+      "Tək seçimli, çox seçimli və ya açıq suallı sorğu yaradın. «Kimə» sahəsində bir və ya bir neçə qrup seçin; boş qalsa, müəllimin sorğusunu öz tələbələri, adminin sorğusunu bütün tələbələr görür.",
+      "«Redaktə» ilə başlığı, sualları və qrupları dəyişin. Cavablara «Cavablar» düyməsi ilə baxın.",
+    ],
   } },
   { show: (r) => isStaff(r) && canGiveFeedback(r), section: {
     id: "feedback", title: "Rəylər", where: "Panel → Rəy → Rəylər",
@@ -198,7 +202,10 @@ const RULES: Rule[] = [
   } },
   { show: (r) => isStaff(r), section: {
     id: "messages", title: "Mesajlar", where: "Yuxarı sətir → Mesajlar",
-    steps: ["Soldan istifadəçi seçib yazışın. Oxunmamış mesajların sayı menyuda görünür."],
+    steps: [
+      "Soldan istifadəçi seçib yazışın. Oxunmamış mesajların sayı menyuda görünür.",
+      "Yalnız öz mesajınızı redaktə edə və ya silə bilərsiniz (admin də başqasının mesajını dəyişə bilməz).",
+    ],
   } },
 ];
 

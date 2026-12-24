@@ -36,38 +36,50 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const { title, message, type, userId, groupId } = await req.json();
+  const body = await req.json();
+  const { title, message, type } = body as { title?: string; message?: string; type?: string };
   if (!title || !message || !type) {
     return NextResponse.json({ error: "title, message, type required" }, { status: 400 });
   }
+  // several groups or people at once (one notification each); the old single ids still work
+  const list = (many: unknown, one: unknown) =>
+    [...new Set([...(Array.isArray(many) ? many : []), one].filter((x): x is string => typeof x === "string" && x.length > 0))];
+  const userIds = list(body.userIds, body.userId);
+  const groupIds = list(body.groupIds, body.groupId);
 
   const isTeacher = session.user.role === "teacher";
 
   // Teachers can only send individual notifications to their own students
   if (isTeacher) {
-    if (type !== "individual" || !userId) {
+    if (type !== "individual" || userIds.length === 0) {
       return NextResponse.json({ error: "Müəllimlər yalnız öz tələbələrinə bildiriş göndərə bilər" }, { status: 403 });
     }
-    const [target] = await db.select({ teacherId: users.teacherId }).from(users)
-      .where(and(eq(users.id, userId), eq(users.role, "student"))).limit(1);
-    if (!target || target.teacherId !== session.user.id) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const mine = await db.select({ id: users.id }).from(users)
+      .where(and(inArray(users.id, userIds), eq(users.role, "student"), eq(users.teacherId, session.user.id)));
+    if (mine.length !== userIds.length) {
+      return NextResponse.json({ error: "Yalnız öz tələbələrinizə göndərə bilərsiniz" }, { status: 403 });
     }
   }
 
-  let row: typeof notifications.$inferSelect;
-
-  if (type === "individual" && userId) {
-    [row] = await db.insert(notifications).values({ title, message, type, userId }).returning();
-    await pusher.trigger(`private-user-${userId}`, "notification", row);
-  } else if (type === "group" && groupId) {
-    [row] = await db.insert(notifications).values({ title, message, type, groupId }).returning();
-    await pusher.trigger(`group-${groupId}`, "notification", row);
+  const rows: (typeof notifications.$inferSelect)[] = [];
+  if (type === "individual" && userIds.length > 0) {
+    for (const userId of userIds) {
+      const [row] = await db.insert(notifications).values({ title, message, type, userId }).returning();
+      rows.push(row);
+      await pusher.trigger(`private-user-${userId}`, "notification", row);
+    }
+  } else if (type === "group" && groupIds.length > 0) {
+    for (const groupId of groupIds) {
+      const [row] = await db.insert(notifications).values({ title, message, type, groupId }).returning();
+      rows.push(row);
+      await pusher.trigger(`group-${groupId}`, "notification", row);
+    }
   } else if (type === "all") {
-    [row] = await db.insert(notifications).values({ title, message, type }).returning();
+    const [row] = await db.insert(notifications).values({ title, message, type }).returning();
+    rows.push(row);
     await pusher.trigger("notifications", "broadcast", row);
   } else {
-    return NextResponse.json({ error: "Invalid type/target combination" }, { status: 400 });
+    return NextResponse.json({ error: "Qrup və ya istifadəçi seçin" }, { status: 400 });
   }
 
   await logActivity({
@@ -75,11 +87,11 @@ export async function POST(req: NextRequest) {
     actorEmail: session.user.email,
     action:     "notification.send",
     targetType: "notification",
-    targetId:   row.id,
-    details:    { type, title },
+    targetId:   rows[0].id,
+    details:    { type, title, count: rows.length },
   });
 
-  return NextResponse.json(row);
+  return NextResponse.json({ sent: rows.length, rows });
 }
 
 export async function DELETE(req: NextRequest) {

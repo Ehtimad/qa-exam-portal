@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import MultiSelect from "@/components/MultiSelect";
 
 interface FormQuestion {
   text: string;
@@ -17,7 +18,10 @@ interface TeacherForm {
   questions: FormQuestion[];
   answerCount: number;
   createdAt: string;
+  targetGroups: string[];
 }
+
+interface Group { id: string; name: string }
 
 function QuestionEditor({
   q, index, onChange, onRemove,
@@ -91,12 +95,14 @@ function QuestionEditor({
   );
 }
 
-function CreateFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [questions, setQuestions] = useState<FormQuestion[]>([
-    { text: "", type: "open" },
-  ]);
+/** New survey, or an existing one when `form` is given. */
+function FormModal({ form, groups, onClose, onSaved }: { form?: TeacherForm; groups: Group[]; onClose: () => void; onSaved: () => void }) {
+  const [title, setTitle] = useState(form?.title ?? "");
+  const [description, setDescription] = useState(form?.description ?? "");
+  const [targetGroups, setTargetGroups] = useState<string[]>(form?.targetGroups ?? []);
+  const [questions, setQuestions] = useState<FormQuestion[]>(
+    form?.questions?.length ? form.questions.map((q) => ({ ...q, options: q.options ? [...q.options] : undefined })) : [{ text: "", type: "open" }],
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -110,10 +116,13 @@ function CreateFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: (
     if (!valid) { setError("Bütün sual mətnlərini doldurun"); return; }
     setLoading(true);
     setError("");
-    const res = await fetch("/api/admin/teacher-forms", {
-      method: "POST",
+    if (questions.some((q) => q.type !== "open" && (q.options ?? []).filter((o) => o.trim()).length < 2)) {
+      setError("Seçimli suallarda ən az 2 variant olmalıdır"); return;
+    }
+    const res = await fetch(form ? `/api/admin/teacher-forms/${form.id}` : "/api/admin/teacher-forms", {
+      method: form ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, description, questions }),
+      body: JSON.stringify({ title, description, questions, targetGroups }),
     });
     setLoading(false);
     if (res.ok) { onSaved(); onClose(); }
@@ -127,7 +136,12 @@ function CreateFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white rounded-xl shadow-xl w-full max-w-xl my-4">
         <div className="p-6 space-y-4">
-          <h2 className="text-lg font-semibold text-gray-900">Yeni Sorğu Yarat</h2>
+          <h2 className="text-lg font-semibold text-gray-900">{form ? "Sorğunu redaktə et" : "Yeni Sorğu Yarat"}</h2>
+          {form && form.answerCount > 0 && (
+            <p className="text-xs bg-amber-50 text-amber-800 rounded-lg px-3 py-2">
+              Bu sorğuya artıq {form.answerCount} cavab var. Sualların sırasını dəyişsəniz və ya sual silsəniz, köhnə cavablar yeni suallarla uyğun gəlməyə bilər.
+            </p>
+          )}
 
           <input type="text" value={title} onChange={(e) => setTitle(e.target.value)}
             placeholder="Sorğu başlığı..." required
@@ -136,6 +150,17 @@ function CreateFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: (
           <textarea value={description} onChange={(e) => setDescription(e.target.value)}
             rows={2} placeholder="Açıqlama (istəyə görə)..."
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" />
+
+          <div>
+            <p className="text-sm font-medium text-gray-700 mb-1">Kimə <span className="text-gray-400 font-normal">(boş = bütün tələbələrim)</span></p>
+            <MultiSelect
+              placeholder="Bütün tələbələrim"
+              value={targetGroups}
+              onChange={setTargetGroups}
+              options={groups.map((g) => ({ value: g.id, label: g.name }))}
+            />
+            <p className="text-xs text-gray-500 mt-1">Bir və ya bir neçə qrup seçin. Boş qalsa, müəllimin sorğusunu öz tələbələri, adminin sorğusunu bütün tələbələr görür.</p>
+          </div>
 
           <div className="space-y-3">
             <p className="text-sm font-medium text-gray-700">Suallar</p>
@@ -156,7 +181,7 @@ function CreateFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: (
         </div>
         <div className="flex gap-3 px-6 pb-6">
           <button onClick={handleSave} disabled={loading} className="btn-primary flex-1">
-            {loading ? "Saxlanılır..." : "Yarat"}
+            {loading ? "Saxlanılır..." : form ? "Saxla" : "Yarat"}
           </button>
           <button onClick={onClose} className="btn-secondary flex-1">Ləğv et</button>
         </div>
@@ -221,6 +246,10 @@ export default function TeacherFormsPage() {
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [viewAnswers, setViewAnswers] = useState<TeacherForm | null>(null);
+  const [editing, setEditing] = useState<TeacherForm | null>(null);
+  const [groups, setGroups] = useState<Group[]>([]);
+  useEffect(() => { fetch("/api/groups").then((r) => r.json()).then(setGroups).catch(() => {}); }, []);
+  const groupNames = (ids: string[]) => ids.map((id) => groups.find((g) => g.id === id)?.name).filter(Boolean).join(", ");
 
   function load() {
     fetch("/api/admin/teacher-forms")
@@ -248,7 +277,8 @@ export default function TeacherFormsPage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
-      {showCreate && <CreateFormModal onClose={() => setShowCreate(false)} onSaved={load} />}
+      {showCreate && <FormModal groups={groups} onClose={() => setShowCreate(false)} onSaved={load} />}
+      {editing && <FormModal form={editing} groups={groups} onClose={() => setEditing(null)} onSaved={load} />}
       {viewAnswers && <AnswersModal form={viewAnswers} onClose={() => setViewAnswers(null)} />}
 
       <div className="flex items-center justify-between">
@@ -268,7 +298,7 @@ export default function TeacherFormsPage() {
       ) : (
         <div className="space-y-3">
           {forms.map((f) => (
-            <div key={f.id} className="card flex items-start gap-4">
+            <div key={f.id} className="card flex flex-wrap items-start gap-4">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-medium text-gray-900">{f.title}</h3>
@@ -280,15 +310,21 @@ export default function TeacherFormsPage() {
                 </div>
                 {f.description && <p className="text-sm text-gray-500 mt-0.5">{f.description}</p>}
                 <p className="text-xs text-gray-400 mt-1">
-                  {f.questions.length} sual · {f.answerCount} cavab
+                  {f.questions.length} sual · {f.answerCount} cavab · {f.targetGroups?.length ? groupNames(f.targetGroups) || `${f.targetGroups.length} qrup` : "Bütün tələbələr"}
                 </p>
               </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
+              <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
                 <button
                   onClick={() => setViewAnswers(f)}
                   className="text-xs text-blue-600 hover:text-blue-800 font-medium px-2 py-1 rounded hover:bg-blue-50"
                 >
                   Cavablar
+                </button>
+                <button
+                  onClick={() => setEditing(f)}
+                  className="text-xs text-gray-700 hover:text-gray-900 font-medium px-2 py-1 rounded hover:bg-gray-100"
+                >
+                  Redaktə
                 </button>
                 <button
                   onClick={() => toggleActive(f.id, f.isActive)}

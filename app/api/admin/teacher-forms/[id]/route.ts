@@ -5,6 +5,7 @@ import { teacherForms, teacherFormAnswers, users } from "@/lib/schema";
 import { eq, and } from "drizzle-orm";
 import { canManageForms } from "@/lib/rbac";
 import { initDatabase } from "@/lib/init-db";
+import { idsColumn, parseIds } from "@/lib/targets";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await initDatabase();
@@ -44,7 +45,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     answers: JSON.parse(a.answers),
   }));
 
-  return NextResponse.json({ form: { ...form, questions: JSON.parse(form.questions) }, answers: enriched });
+  return NextResponse.json({ form: { ...form, questions: JSON.parse(form.questions), targetGroups: parseIds(form.targetGroups) }, answers: enriched });
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -64,8 +65,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const body = await req.json();
   const updates: Partial<typeof form> = {};
-  if (body.title !== undefined) updates.title = body.title;
-  if (body.description !== undefined) updates.description = body.description;
+  if (body.title !== undefined) {
+    if (!String(body.title).trim()) return NextResponse.json({ error: "Başlıq tələb olunur" }, { status: 400 });
+    updates.title = String(body.title).trim();
+  }
+  if (body.targetGroups !== undefined) updates.targetGroups = idsColumn(body.targetGroups);
+  if (body.questions !== undefined && (!Array.isArray(body.questions) || body.questions.length === 0)) {
+    return NextResponse.json({ error: "Ən az 1 sual tələb olunur" }, { status: 400 });
+  }
+  if (body.description !== undefined) updates.description = String(body.description ?? "").trim() || null;
   if (body.isActive !== undefined) updates.isActive = body.isActive;
   if (body.questions !== undefined) updates.questions = JSON.stringify(body.questions);
 

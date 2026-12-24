@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { materials } from "@/lib/schema";
 import { getMe, seesAllGroups } from "@/lib/scope";
+import { listHas } from "@/lib/targets";
 import { and, eq, isNull, lte, or, gte } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
@@ -24,7 +25,11 @@ export async function GET() {
       and(
         lte(materials.startDate, now),
         or(isNull(materials.endDate), gte(materials.endDate, now)),
-        allGroups ? undefined : or(isNull(materials.groupId), groupId ? eq(materials.groupId, groupId) : isNull(materials.groupId))
+        allGroups ? undefined : or(
+          and(isNull(materials.groupId), isNull(materials.targetGroups)), // for everyone
+          groupId ? eq(materials.groupId, groupId) : undefined,
+          groupId ? listHas(materials.targetGroups, groupId) : undefined,
+        )
       )
     )
     .orderBy(sql`${materials.createdAt} DESC`);

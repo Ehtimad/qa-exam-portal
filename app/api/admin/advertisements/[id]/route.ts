@@ -5,6 +5,7 @@ import { canManageAds } from "@/lib/rbac";
 import { pusher } from "@/lib/pusher";
 import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { idsColumn } from "@/lib/targets";
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -13,11 +14,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   }
 
   const { id } = await params;
-  const { title, content, targetRole, isActive } = await req.json();
+  const { title, content, targetRole, isActive, targetGroups } = await req.json();
 
   const [row] = await db
     .update(advertisements)
-    .set({ title, content, targetRole, isActive })
+    .set({ title, content, targetRole, isActive, ...(targetGroups !== undefined ? { targetGroups: idsColumn(targetGroups) } : {}) })
     .where(eq(advertisements.id, id))
     .returning();
 

@@ -6,6 +6,7 @@ import { applyExamCategories } from "@/lib/exam-categories";
 import { eq, asc, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { idsColumn } from "@/lib/targets";
 import { canManageExams } from "@/lib/rbac";
 
 async function requireExamManager() {
@@ -26,6 +27,7 @@ const updateSchema = z.object({
   questionIds: z.array(z.number().int().positive()).optional(),
   addCategories: z.array(z.string().min(1).max(100)).max(50).optional(),
   removeCategories: z.array(z.string().min(1).max(100)).max(50).optional(),
+  targetUsers: z.array(z.string().min(1)).max(500).optional(),
 });
 
 async function getExamAndCheckOwnership(id: string, session: { user: { id: string; role: string } }) {
@@ -87,7 +89,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const updates: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(examData)) {
     if (v === undefined) continue;
-    updates[k] = (k === "startsAt" || k === "endsAt") ? (v ? new Date(v as string) : null) : v;
+    updates[k] = (k === "startsAt" || k === "endsAt") ? (v ? new Date(v as string) : null)
+      : k === "targetUsers" ? idsColumn(v) : v;
   }
 
   if (Object.keys(updates).length > 0) {

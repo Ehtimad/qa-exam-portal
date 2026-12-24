@@ -1,19 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import MultiSelect from "@/components/MultiSelect";
 
 interface Material {
   id: string;
   title: string;
   contentUrl: string;
   groupId: string | null;
+  targetGroups: string[];
   startDate: string;
   endDate: string | null;
 }
 
 interface Group { id: string; name: string; }
 
-const empty = { title: "", contentUrl: "", groupId: "", startDate: "", endDate: "" };
+const empty = { title: "", contentUrl: "", groupIds: [] as string[], startDate: "", endDate: "" };
 
 export default function MaterialsClient() {
   const [items, setItems] = useState<Material[]>([]);
@@ -39,7 +41,7 @@ export default function MaterialsClient() {
     setForm({
       title: m.title,
       contentUrl: m.contentUrl,
-      groupId: m.groupId ?? "",
+      groupIds: m.targetGroups ?? [],
       startDate: m.startDate.slice(0, 16),
       endDate: m.endDate ? m.endDate.slice(0, 16) : "",
     });
@@ -59,7 +61,7 @@ export default function MaterialsClient() {
       body: JSON.stringify({
         title: form.title,
         contentUrl: form.contentUrl,
-        groupId: form.groupId || null,
+        groupIds: form.groupIds,
         startDate: form.startDate || undefined,
         endDate: form.endDate || null,
       }),
@@ -104,12 +106,9 @@ export default function MaterialsClient() {
                 placeholder="https://..." className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Qrup <span className="text-gray-400">(boş = hamı)</span></label>
-              <select value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="">— Bütün qruplar —</option>
-                {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Qruplar <span className="text-gray-400">(boş = hamı; bir neçəsini seçmək olar)</span></label>
+              <MultiSelect placeholder="Bütün qruplar" value={form.groupIds} onChange={(v) => setForm({ ...form, groupIds: v })}
+                options={groups.map((g) => ({ value: g.id, label: g.name }))} />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Başlanğıc tarixi</label>
@@ -151,7 +150,7 @@ export default function MaterialsClient() {
                       className="text-blue-600 hover:underline font-medium">{m.title}</a>
                   </td>
                   <td className="px-4 py-3 text-gray-500">
-                    {m.groupId ? (groups.find((g) => g.id === m.groupId)?.name ?? m.groupId) : "Hamı"}
+                    {m.targetGroups?.length ? m.targetGroups.map((id) => groups.find((g) => g.id === id)?.name ?? "?").join(", ") : "Hamı"}
                   </td>
                   <td className="px-4 py-3 text-gray-500 text-xs">
                     {new Date(m.startDate).toLocaleDateString("az-AZ")}

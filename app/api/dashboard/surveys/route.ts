@@ -4,29 +4,34 @@ import { db } from "@/lib/db";
 import { teacherForms, teacherFormAnswers, users } from "@/lib/schema";
 import { eq, and } from "drizzle-orm";
 import { initDatabase } from "@/lib/init-db";
+import { getMe } from "@/lib/scope";
+import { parseIds } from "@/lib/targets";
+
+/**
+ * Active surveys this student sees: those sent to their group, and those sent to
+ * no group in particular by their own teacher or by an admin / manager.
+ */
+async function visibleForms(me: { id: string; groupId: string | null; teacherId: string | null }) {
+  const rows = await db.select({ form: teacherForms, authorRole: users.role })
+    .from(teacherForms)
+    .leftJoin(users, eq(teacherForms.teacherId, users.id))
+    .where(eq(teacherForms.isActive, true));
+  return rows.filter(({ form, authorRole }) => {
+    const groups = parseIds(form.targetGroups);
+    if (groups.length > 0) return !!me.groupId && groups.includes(me.groupId);
+    return form.teacherId === me.teacherId || authorRole === "admin" || authorRole === "manager";
+  }).map((r) => r.form);
+}
 
 export async function GET() {
   await initDatabase();
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  // Return active forms assigned to this student's teacher
-  const [student] = await db
-    .select({ teacherId: users.teacherId })
-    .from(users)
-    .where(eq(users.id, session.user.id))
-    .limit(1);
-
-  if (!student?.teacherId) {
-    return NextResponse.json({ forms: [] });
-  }
-
-  const forms = await db
-    .select()
-    .from(teacherForms)
-    .where(eq(teacherForms.teacherId, student.teacherId));
-
-  const activeForms = forms.filter((f) => f.isActive);
+  const me = await getMe(session.user.id);
+  if (!me) return NextResponse.json({ forms: [] });
+  const forms = await visibleForms(me);
+  const activeForms = forms;
 
   // Which ones has the student already answered?
   const answered = await db
@@ -59,7 +64,8 @@ export async function POST(req: NextRequest) {
   }
 
   const [form] = await db.select().from(teacherForms).where(eq(teacherForms.id, formId)).limit(1);
-  if (!form || !form.isActive) {
+  const me = await getMe(session.user.id);
+  if (!form || !form.isActive || !me || !(await visibleForms(me)).some((f) => f.id === form.id)) {
     return NextResponse.json({ error: "Sorğu tapılmadı və ya aktiv deyil" }, { status: 404 });
   }
 

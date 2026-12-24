@@ -24,7 +24,11 @@ interface Exam {
   createdAt: Date | string;
   /** live questions of the exam per category */
   categoryCounts?: Record<string, number>;
+  /** only these students may take it (empty = the whole group) */
+  targetUsers?: string[];
 }
+
+interface Student { id: string; name: string | null; email: string; groupId: string | null }
 
 // <input type="datetime-local"> works in the browser's local time
 function toLocalInput(d: Date | string | null | undefined): string {
@@ -42,9 +46,10 @@ const EMPTY_FORM = {
   title: "", groupId: "", timeLimitMinutes: "" as string | number, drawCount: "" as string | number, startsAt: "", endsAt: "", isActive: false,
   shuffleQuestions: true, shuffleOptions: true,
   categories: [] as string[],
+  targetUsers: [] as string[],
 };
 
-export default function ExamsClient({ initialExams, groups, categories = [] }: { initialExams: Exam[]; groups: Group[]; categories?: { name: string; total: number }[] }) {
+export default function ExamsClient({ initialExams, groups, categories = [], students = [] }: { initialExams: Exam[]; groups: Group[]; categories?: { name: string; total: number }[]; students?: Student[] }) {
   const router = useRouter();
   const [exams, setExams] = useState(initialExams);
   // take the fresh list after router.refresh() (useState keeps only the first one)
@@ -67,6 +72,7 @@ export default function ExamsClient({ initialExams, groups, categories = [] }: {
       endsAt: toLocalInput(e.endsAt),
       // a category counts as chosen when all its questions are in the exam
       categories: categories.filter((c) => c.total > 0 && (e.categoryCounts?.[c.name] ?? 0) >= c.total).map((c) => c.name),
+      targetUsers: e.targetUsers ?? [],
       isActive: e.isActive,
       shuffleQuestions: e.shuffleQuestions,
       shuffleOptions: e.shuffleOptions,
@@ -89,7 +95,7 @@ export default function ExamsClient({ initialExams, groups, categories = [] }: {
     if (form.startsAt && form.endsAt && new Date(form.endsAt) <= new Date(form.startsAt)) {
       setSaving(false); setError("Bitmə vaxtı başlamadan sonra olmalıdır"); return;
     }
-    const { drawCount, startsAt, endsAt, categories: picked, ...rest } = form;
+    const { drawCount, startsAt, endsAt, categories: picked, targetUsers, ...rest } = form;
     const wasFull = editExam ? categories.filter((c) => c.total > 0 && (editExam.categoryCounts?.[c.name] ?? 0) >= c.total).map((c) => c.name) : [];
     const addCategories = picked.filter((c) => !wasFull.includes(c));
     const removeCategories = wasFull.filter((c) => !picked.includes(c));
@@ -103,6 +109,8 @@ export default function ExamsClient({ initialExams, groups, categories = [] }: {
         startsAt: startsAt ? new Date(startsAt).toISOString() : null,
         endsAt: endsAt ? new Date(endsAt).toISOString() : null,
         addCategories, removeCategories,
+        // only students of the chosen group count (the group may have been changed)
+        targetUsers: targetUsers.filter((id) => !form.groupId || students.find((s) => s.id === id)?.groupId === form.groupId),
       }),
     };
 
@@ -179,7 +187,12 @@ export default function ExamsClient({ initialExams, groups, categories = [] }: {
                       )}
                       {e.kind === "graded" && <span className="ml-2 text-[11px] font-medium bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full">Fərdi icazə · açıq suallar</span>}
                     </td>
-                    <td className="px-3 py-3 text-gray-500">{e.kind === "graded" ? "Seçilmiş tələbələr" : (e.groupName ?? "Bütün qruplar")}</td>
+                    <td className="px-3 py-3 text-gray-500">{e.kind === "graded" ? "Seçilmiş tələbələr" : (e.groupName ?? "Bütün qruplar")}
+                      {e.kind !== "graded" && (e.targetUsers?.length ?? 0) > 0 && (
+                        <span className="block text-xs text-purple-700" title={(e.targetUsers ?? []).map((id) => { const s = students.find((x) => x.id === id); return s?.name || s?.email || ""; }).join(", ")}>
+                          {e.targetUsers!.length} tələbəyə
+                        </span>
+                      )}</td>
                     <td className="px-3 py-3 text-gray-500">
                       {e.timeLimitMinutes ? `${e.timeLimitMinutes} dəq` : "Limitsiz"}
                     </td>
@@ -243,6 +256,18 @@ export default function ExamsClient({ initialExams, groups, categories = [] }: {
                   <option value="">— Bütün qruplar —</option>
                   {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </select>
+              </div>}
+              {editExam?.kind !== "graded" && <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Tələbələr <span className="text-gray-400">(boş = {form.groupId ? "bütün qrup" : "hamı"})</span></label>
+                <MultiSelect
+                  placeholder={form.groupId ? "Bütün qrup" : "Hamı"}
+                  value={form.targetUsers}
+                  onChange={(v) => setForm({ ...form, targetUsers: v })}
+                  options={students
+                    .filter((s) => !form.groupId || s.groupId === form.groupId)
+                    .map((s) => ({ value: s.id, label: s.name || s.email, note: form.groupId ? undefined : groups.find((g) => g.id === s.groupId)?.name }))}
+                />
+                <p className="text-xs text-gray-500 mt-1">Tələbə seçsəniz, imtahanı yalnız onlar görəcək (məsələn, qrupdan 1 nəfərə ayrıca imtahan).</p>
               </div>}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Vaxt limiti (dəqiqə, boş = limitsiz)</label>

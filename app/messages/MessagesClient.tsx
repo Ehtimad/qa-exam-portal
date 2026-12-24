@@ -23,7 +23,7 @@ interface Message {
   senderName?: string;
 }
 
-export default function MessagesClient({ userId, userName, isAdmin = false }: { userId: string; userName: string; isAdmin?: boolean }) {
+export default function MessagesClient({ userId, userName }: { userId: string; userName: string }) {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [search, setSearch] = useState("");
   const [active, setActive] = useState<Contact | null>(null);
@@ -190,7 +190,7 @@ export default function MessagesClient({ userId, userName, isAdmin = false }: { 
             <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
               {messages.map((m) => {
                 const isMe = m.senderId === userId;
-                const canModify = isMe || isAdmin;
+                const canModify = isMe; // nobody edits or deletes another person's message
                 return (
                   <div key={m.id} className={`flex group ${isMe ? "justify-end" : "justify-start"}`}>
                     <div className="flex flex-col gap-1 max-w-xs lg:max-w-md">

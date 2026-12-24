@@ -6,7 +6,6 @@ import { pusher } from "@/lib/pusher";
 import { eq, or, and, desc } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 
-const ADMIN_ROLES = ["admin", "manager"];
 
 // GET /api/messages?with=<userId>  — conversation
 export async function GET(req: NextRequest) {
@@ -70,7 +69,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json(msg);
 }
 
-// PATCH /api/messages — edit message content (sender or admin)
+// PATCH /api/messages — edit message content (sender only)
 export async function PATCH(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -81,9 +80,9 @@ export async function PATCH(req: NextRequest) {
   const [msg] = await db.select().from(messages).where(eq(messages.id, id)).limit(1);
   if (!msg) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const isAdmin = ADMIN_ROLES.includes(session.user.role);
-  if (msg.senderId !== session.user.id && !isAdmin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  // only the person who wrote a message may change it, admins included
+  if (msg.senderId !== session.user.id) {
+    return NextResponse.json({ error: "Yalnız öz mesajınızı dəyişə bilərsiniz" }, { status: 403 });
   }
 
   const [updated] = await db.update(messages).set({ content: content.trim() })
@@ -95,7 +94,7 @@ export async function PATCH(req: NextRequest) {
   return NextResponse.json(updated);
 }
 
-// DELETE /api/messages — delete a message (sender or admin)
+// DELETE /api/messages — delete a message (sender only)
 export async function DELETE(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -106,9 +105,9 @@ export async function DELETE(req: NextRequest) {
   const [msg] = await db.select().from(messages).where(eq(messages.id, id)).limit(1);
   if (!msg) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const isAdmin = ADMIN_ROLES.includes(session.user.role);
-  if (msg.senderId !== session.user.id && !isAdmin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  // only the person who wrote a message may change it, admins included
+  if (msg.senderId !== session.user.id) {
+    return NextResponse.json({ error: "Yalnız öz mesajınızı dəyişə bilərsiniz" }, { status: 403 });
   }
 
   await db.delete(messages).where(eq(messages.id, id));

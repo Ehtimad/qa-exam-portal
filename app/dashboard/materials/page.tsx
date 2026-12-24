@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { materials } from "@/lib/schema";
 import { getMe, seesAllGroups } from "@/lib/scope";
+import { listHas } from "@/lib/targets";
 import { and, eq, isNull, lte, or, gte } from "drizzle-orm";
 import Link from "next/link";
 import StudentNav from "@/components/StudentNav";
@@ -32,7 +33,11 @@ export default async function MaterialsPage() {
       and(
         lte(materials.startDate, now),
         or(isNull(materials.endDate), gte(materials.endDate, now)),
-        allGroups ? undefined : or(isNull(materials.groupId), groupId ? eq(materials.groupId, groupId) : isNull(materials.groupId))
+        allGroups ? undefined : or(
+          and(isNull(materials.groupId), isNull(materials.targetGroups)), // for everyone
+          groupId ? eq(materials.groupId, groupId) : undefined,
+          groupId ? listHas(materials.targetGroups, groupId) : undefined,
+        )
       )
     )
     .orderBy(materials.createdAt);

@@ -5,7 +5,7 @@ let initialized = false;
 
 // Bump this whenever the migrations below change. A database already at this
 // version skips the whole migration list (2 quick queries instead of ~160).
-const INIT_VERSION = "v19-1";
+const INIT_VERSION = "v21-1";
 
 let running: Promise<void> | null = null;
 
@@ -417,6 +417,13 @@ async function runInit() {
   await sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS starts_at TIMESTAMPTZ`;
   await sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS ends_at TIMESTAMPTZ`;
   await sql`CREATE INDEX IF NOT EXISTS exam_attempts_user_exam_idx ON exam_attempts (user_id, exam_id)`;
+
+  // v21: several target groups (JSON array of group ids, NULL = everyone) and
+  // exams for chosen students only (JSON array of user ids, NULL = the whole group)
+  await sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS target_users TEXT`;
+  await sql`ALTER TABLE teacher_forms ADD COLUMN IF NOT EXISTS target_groups TEXT`;
+  await sql`ALTER TABLE advertisements ADD COLUMN IF NOT EXISTS target_groups TEXT`;
+  await sql`ALTER TABLE materials ADD COLUMN IF NOT EXISTS target_groups TEXT`;
 
   await syncData(sql);
 
