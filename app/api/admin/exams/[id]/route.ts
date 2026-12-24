@@ -28,6 +28,7 @@ const updateSchema = z.object({
   addCategories: z.array(z.string().min(1).max(100)).max(50).optional(),
   removeCategories: z.array(z.string().min(1).max(100)).max(50).optional(),
   targetUsers: z.array(z.string().min(1)).max(500).optional(),
+  passPct: z.number().int().min(1).max(100).nullable().optional(),
 });
 
 async function getExamAndCheckOwnership(id: string, session: { user: { id: string; role: string } }) {

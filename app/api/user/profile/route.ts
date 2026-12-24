@@ -40,6 +40,7 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Cari şifrə yanlışdır" }, { status: 400 });
     }
     updates.password = await bcrypt.hash(newPassword, 12);
+    updates.mustChangePassword = false;
   }
 
   await db.update(users).set(updates).where(eq(users.id, session.user.id));

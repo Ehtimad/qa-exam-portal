@@ -7,10 +7,9 @@ import { ROLE_LABELS } from "@/lib/rbac";
 
 const STAFF_ROLES = ROLES.filter((r) => r !== "student");
 
-export default function RolesClient({ initialPassPct, initialPermissions }: { initialPassPct: number; initialPermissions: PermissionMatrix }) {
+export default function RolesClient({ initialPermissions }: { initialPermissions: PermissionMatrix }) {
   const router = useRouter();
   const [perms, setPerms] = useState<PermissionMatrix>(initialPermissions);
-  const [passPct, setPassPct] = useState<number | "">(initialPassPct);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -25,16 +24,15 @@ export default function RolesClient({ initialPassPct, initialPermissions }: { in
   }
 
   async function save() {
-    if (passPct === "" || passPct < 1 || passPct > 100) { setMsg({ ok: false, text: "Keçid faizi 1 ilə 100 arasında olmalıdır" }); return; }
     setSaving(true); setMsg(null);
     const res = await fetch("/api/admin/settings", {
       method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ passPct, permissions: perms }),
+      body: JSON.stringify({ permissions: perms }),
     });
     setSaving(false);
     if (res.ok) {
       const d = await res.json();
-      setPerms(d.permissions); setPassPct(d.passPct);
+      setPerms(d.permissions);
       setMsg({ ok: true, text: "Saxlanıldı. Dəyişiklik bütün istifadəçilər üçün bir neçə saniyəyə qüvvəyə minir." });
       router.refresh();
     } else {
@@ -87,17 +85,6 @@ export default function RolesClient({ initialPassPct, initialPermissions }: { in
       </div>
 
       {msg && <div className={`mb-4 p-3 rounded-lg text-sm ${msg.ok ? "bg-green-50 text-green-800" : "bg-red-50 text-red-700"}`}>{msg.text}</div>}
-
-      <div className="card mb-6">
-        <h2 className="text-lg font-semibold text-gray-900 mb-1">Keçid faizi</h2>
-        <p className="text-sm text-gray-500 mb-3">Bu faizdən yuxarı nəticə «Keçdi» sayılır və sertifikat verilir. Köhnə nəticələrin statusu da buna görə göstərilir.</p>
-        <div className="flex items-center gap-2">
-          <input type="number" min={1} max={100} value={passPct}
-            onChange={(e) => { setPassPct(e.target.value === "" ? "" : Number(e.target.value)); setMsg(null); }}
-            className="w-24 border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          <span className="text-gray-600 text-sm">%</span>
-        </div>
-      </div>
 
       <div className="card mb-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-3">Panel icazələri</h2>

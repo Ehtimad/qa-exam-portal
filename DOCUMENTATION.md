@@ -1,4 +1,4 @@
-# QA Exam Portal — Tam Sənədləşmə (v22)
+# QA Exam Portal — Tam Sənədləşmə (v23)
 
 > **Canlı:** https://exam-portal-nine-azure.vercel.app  
 > **Repo:** GitHub — Ehtimad/qa-exam-portal  
@@ -7,6 +7,15 @@
 ---
 
 ## Changelog
+
+### v23 (2026-12-24) — Sorğu bildirişi, birdəfəlik şifrə
+- Pəncərələr (imtahan, istifadəçi, sorğu) ekrana sığır və içində sürüşür.
+- Yeni sorğu: tələbə menyusunda qırmızı say, kabinetdə xəbərdarlıq, 🔔 bildirişi (`lib/surveys.ts` → `announceSurvey`).
+- Tələbə sorğu cavabını dəyişə bilir (aktiv sorğuda ikinci göndəriş birincini əvəz edir).
+- `teacher_forms.show_results`: seçilsə, cavab verən tələbə ümumi nəticəni görür (adsız).
+- `users.must_change_password`: admin yaratdığı və ya redaktədə təyin etdiyi şifrə birdəfəlikdir; istifadəçi `/auth/change-password` səhifəsində yenisini seçməyincə başqa səhifəyə keçə bilmir.
+- Keçid faizi hər imtahanda ayrıca (`exams.pass_pct`, standart 70) təyin olunur və redaktə edilir; nəticələr, PDF, sertifikat, eksport həmin imtahanın faizini götürür (`lib/pass.ts`). Rollar səhifəsindəki ümumi faiz çıxarıldı.
+- «Giriş» (istifadəçi kimi) tabı dərhal açır; tələbə görünüşündə «← Admin-ə qayıt» düyməsi admin hesabına qaytarır. `INIT_VERSION` = v23-1.
 
 ### v22 (2026-12-24) — Çoxlu hədəf, sorğu redaktəsi, fərdi imtahan
 - Mesajı yalnız yazan şəxs redaktə və ya silə bilər (admin də başqasının mesajını dəyişmir).

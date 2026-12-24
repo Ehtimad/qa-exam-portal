@@ -5,7 +5,7 @@ let initialized = false;
 
 // Bump this whenever the migrations below change. A database already at this
 // version skips the whole migration list (2 quick queries instead of ~160).
-const INIT_VERSION = "v21-1";
+const INIT_VERSION = "v23-2";
 
 let running: Promise<void> | null = null;
 
@@ -424,6 +424,12 @@ async function runInit() {
   await sql`ALTER TABLE teacher_forms ADD COLUMN IF NOT EXISTS target_groups TEXT`;
   await sql`ALTER TABLE advertisements ADD COLUMN IF NOT EXISTS target_groups TEXT`;
   await sql`ALTER TABLE materials ADD COLUMN IF NOT EXISTS target_groups TEXT`;
+
+  // v23: survey results for students, one-time passwords set by an admin
+  await sql`ALTER TABLE teacher_forms ADD COLUMN IF NOT EXISTS show_results BOOLEAN NOT NULL DEFAULT FALSE`;
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE`;
+  // each exam has its own pass mark (NULL = the default)
+  await sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS pass_pct INTEGER`;
 
   await syncData(sql);
 

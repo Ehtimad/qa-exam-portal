@@ -28,6 +28,7 @@ export const users = pgTable("users", {
   lastSeenAt:      timestamp("last_seen_at"),
   createdAt:       timestamp("created_at").notNull().defaultNow(),
   // soft delete
+  mustChangePassword: boolean("must_change_password").notNull().default(false), // one-time password set by an admin
   deletedAt:       timestamp("deleted_at"),
   deletionReason:  text("deletion_reason"),
 });
@@ -103,6 +104,7 @@ export const exams = pgTable("exams", {
   startsAt:         timestamp("starts_at", { withTimezone: true }),  // optional window: students can start only between
   endsAt:           timestamp("ends_at", { withTimezone: true }),    // startsAt and endsAt (null = no limit)
   targetUsers:      text("target_users"),  // JSON user ids: only these students (null = whole group)
+  passPct:          integer("pass_pct"),    // pass mark of this exam, 1-100 (null = the default, 70)
   // classic only: questions drawn per student (one per similar group); null = every attached question
   kind:             text("kind").notNull().default("classic"),
   // "classic" = old group-based test flow | "graded" = per-student access, open questions, manual grading
@@ -233,6 +235,7 @@ export const teacherForms = pgTable("teacher_forms", {
   isActive:    boolean("is_active").notNull().default(true),
   questions:   text("questions").notNull().default("[]"), // JSON: FormQuestion[]
   targetGroups: text("target_groups"), // JSON group ids (null = all of the author's students)
+  showResults: boolean("show_results").notNull().default(false), // students see the summed-up answers
   createdAt:   timestamp("created_at").notNull().defaultNow(),
 });
 

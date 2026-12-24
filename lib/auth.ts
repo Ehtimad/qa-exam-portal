@@ -53,6 +53,8 @@ const nextAuth = NextAuth({
 
           if (!target) return null;
 
+          // a token the admin made for their own account is the way back from a student view
+          const returning = row.adminId === row.targetUserId;
           return {
             id: target.id,
             name: target.name,
@@ -60,7 +62,7 @@ const nextAuth = NextAuth({
             image: target.image,
             role: target.role,
             groupId: target.groupId,
-            impersonatedBy: row.adminId,
+            impersonatedBy: returning ? null : row.adminId,
           } as never;
         }
 
@@ -105,6 +107,7 @@ const nextAuth = NextAuth({
           image: user.image,
           role: user.role,
           groupId: user.groupId,
+          mustChangePassword: user.mustChangePassword,
         } as never;
       },
     }),
@@ -117,6 +120,12 @@ const nextAuth = NextAuth({
         token.role = (user as { role?: string }).role;
         token.groupId = (user as { groupId?: string }).groupId;
         token.impersonatedBy = (user as { impersonatedBy?: string }).impersonatedBy;
+        token.mustChangePassword = !!(user as { mustChangePassword?: boolean }).mustChangePassword;
+      }
+      // after the password change the flag is read again from the database
+      if (trigger === "update" && token.id) {
+        const [row] = await db.select({ must: users.mustChangePassword }).from(users).where(eq(users.id, token.id as string)).limit(1);
+        token.mustChangePassword = !!row?.must;
       }
       return token;
     },
@@ -126,6 +135,7 @@ const nextAuth = NextAuth({
         session.user.role = token.role as string;
         session.user.groupId = token.groupId as string | undefined;
         session.user.impersonatedBy = token.impersonatedBy as string | undefined;
+        session.user.mustChangePassword = !!token.mustChangePassword;
       }
       return session;
     },
@@ -149,11 +159,12 @@ declare module "next-auth" {
       groupId?: string | null;
       groupName?: string | null;
       impersonatedBy?: string | null;
+      mustChangePassword?: boolean;
     };
   }
 }
 
-export const { handlers, signIn, signOut } = nextAuth;
+export const { handlers, signIn, signOut, unstable_update: updateSession } = nextAuth;
 
 /**
  * The signed-in session. Also refreshes the admin's role permissions (cached

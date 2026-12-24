@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { getPassPct } from "@/lib/settings";
+import { passPctLookupAll } from "@/lib/pass";
 import { db } from "@/lib/db";
 import { examAttempts, exams, users } from "@/lib/schema";
 import { fmtDateTime } from "@/lib/format";
@@ -25,7 +25,7 @@ export default async function AdminResultsPage({
   const perPage = [10, 25, 50, 100].includes(Number(perPageStr)) ? Number(perPageStr) : 25;
 
   const isTeacher = session.user.role === "teacher";
-  const passPct = await getPassPct();
+  const passOf = await passPctLookupAll(); // each exam has its own pass mark
 
   const allResults = await db
     .select({
@@ -54,7 +54,7 @@ export default async function AdminResultsPage({
 
   const results = allResults.filter((r) => {
     const pct = (r.score / r.maxScore) * 100;
-    const passed = pct >= passPct;
+    const passed = pct >= passOf(r.examId);
     const matchQ = !q || ((r.userName?.toLowerCase().includes(q.toLowerCase())) || (r.userEmail?.toLowerCase().includes(q.toLowerCase())));
     const matchGroup = !group || r.userGroup === group;
     const matchExam = !exam || (exam === "none" ? !r.examId : r.examId === exam);
@@ -66,7 +66,7 @@ export default async function AdminResultsPage({
   const avgPct = results.length > 0
     ? Math.round(results.reduce((s, r) => s + (r.score / r.maxScore) * 100, 0) / results.length)
     : 0;
-  const passCount = results.filter((r) => (r.score / r.maxScore) * 100 >= passPct).length;
+  const passCount = results.filter((r) => (r.score / r.maxScore) * 100 >= passOf(r.examId)).length;
   const totalPages = Math.ceil(results.length / perPage);
   const paginated = results.slice((page - 1) * perPage, page * perPage);
 
@@ -97,7 +97,7 @@ export default async function AdminResultsPage({
           {[
             { label: "Göstərilən", value: results.length, color: "blue" },
             { label: "Orta nəticə", value: `${avgPct}%`, color: "purple" },
-            { label: `Keçən (≥${passPct}%)`, value: passCount, color: "green" },
+            { label: "Keçən", value: passCount, color: "green" },
             { label: "Kəsilən", value: results.length - passCount, color: "red" },
           ].map((item) => (
             <div key={item.label} className="card text-center">
@@ -109,7 +109,7 @@ export default async function AdminResultsPage({
 
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <Suspense>
-            <ResultsFilterBar groups={groups} exams={examOptions} passPct={passPct} />
+            <ResultsFilterBar groups={groups} exams={examOptions} />
           </Suspense>
           <Suspense>
             <PerPageSelect value={perPage} />
@@ -141,7 +141,7 @@ export default async function AdminResultsPage({
                 <tbody>
                   {paginated.map((r) => {
                     const pct = Math.round((r.score / r.maxScore) * 100);
-                    const passed = pct >= passPct;
+                    const passed = pct >= passOf(r.examId);
                     const dur = r.duration
                       ? `${Math.floor(r.duration / 60)} dəq ${r.duration % 60} san`
                       : "–";
@@ -161,7 +161,7 @@ export default async function AdminResultsPage({
                           {r.score}/{r.maxScore}
                         </td>
                         <td className="py-3 text-right">
-                          <span className={`font-medium ${pct >= passPct ? "text-green-600" : pct >= 50 ? "text-amber-600" : "text-red-600"}`}>
+                          <span className={`font-medium ${passed ? "text-green-600" : pct >= 50 ? "text-amber-600" : "text-red-600"}`}>
                             {pct}%
                           </span>
                         </td>

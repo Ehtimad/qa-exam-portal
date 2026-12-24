@@ -26,6 +26,8 @@ interface Exam {
   categoryCounts?: Record<string, number>;
   /** only these students may take it (empty = the whole group) */
   targetUsers?: string[];
+  /** pass mark in percent (null = the default 70) */
+  passPct?: number | null;
 }
 
 interface Student { id: string; name: string | null; email: string; groupId: string | null }
@@ -47,6 +49,7 @@ const EMPTY_FORM = {
   shuffleQuestions: true, shuffleOptions: true,
   categories: [] as string[],
   targetUsers: [] as string[],
+  passPct: 70 as string | number,
 };
 
 export default function ExamsClient({ initialExams, groups, categories = [], students = [] }: { initialExams: Exam[]; groups: Group[]; categories?: { name: string; total: number }[]; students?: Student[] }) {
@@ -73,6 +76,7 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
       // a category counts as chosen when all its questions are in the exam
       categories: categories.filter((c) => c.total > 0 && (e.categoryCounts?.[c.name] ?? 0) >= c.total).map((c) => c.name),
       targetUsers: e.targetUsers ?? [],
+      passPct: e.passPct ?? 70,
       isActive: e.isActive,
       shuffleQuestions: e.shuffleQuestions,
       shuffleOptions: e.shuffleOptions,
@@ -95,7 +99,9 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
     if (form.startsAt && form.endsAt && new Date(form.endsAt) <= new Date(form.startsAt)) {
       setSaving(false); setError("Bitmə vaxtı başlamadan sonra olmalıdır"); return;
     }
-    const { drawCount, startsAt, endsAt, categories: picked, targetUsers, ...rest } = form;
+    const pass = Number(form.passPct);
+    if (!Number.isInteger(pass) || pass < 1 || pass > 100) { setSaving(false); setError("Keçid faizi 1 ilə 100 arasında tam ədəd olmalıdır"); return; }
+    const { drawCount, startsAt, endsAt, categories: picked, targetUsers, passPct: _pass, ...rest } = form;
     const wasFull = editExam ? categories.filter((c) => c.total > 0 && (editExam.categoryCounts?.[c.name] ?? 0) >= c.total).map((c) => c.name) : [];
     const addCategories = picked.filter((c) => !wasFull.includes(c));
     const removeCategories = wasFull.filter((c) => !picked.includes(c));
@@ -103,6 +109,7 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
       ...rest,
       groupId: form.groupId || null,
       timeLimitMinutes: form.timeLimitMinutes ? parseInt(String(form.timeLimitMinutes)) : null,
+      passPct: pass,
       ...(editExam?.kind === "graded" ? {} : {
         questionCount: drawCount ? parseInt(String(drawCount)) : null,
         // the browser's local time (Baku for the teacher) sent as an exact instant
@@ -195,6 +202,7 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
                       )}</td>
                     <td className="px-3 py-3 text-gray-500">
                       {e.timeLimitMinutes ? `${e.timeLimitMinutes} dəq` : "Limitsiz"}
+                      {e.kind !== "graded" && <span className="block text-xs text-gray-400">keçid {e.passPct ?? 70}%</span>}
                     </td>
                     <td className="px-3 py-3 text-gray-500">
                       {e.drawCount && e.kind !== "graded" ? `${Math.min(e.drawCount, e.questionCount)} / ${e.questionCount} sual` : `${e.questionCount} sual`}
@@ -239,7 +247,7 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
       {/* Add/Edit Modal */}
       {showForm && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto">
             <h2 className="text-lg font-semibold text-gray-900 mb-5">
               {editExam ? "İmtahanı redaktə et" : "Yeni imtahan"}
             </h2>
@@ -269,6 +277,13 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
                 />
                 <p className="text-xs text-gray-500 mt-1">Tələbə seçsəniz, imtahanı yalnız onlar görəcək (məsələn, qrupdan 1 nəfərə ayrıca imtahan).</p>
               </div>}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Keçid faizi (%)</label>
+                <input type="number" min={1} max={100} value={form.passPct}
+                  onChange={(e) => setForm({ ...form, passPct: e.target.value })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                <p className="text-xs text-gray-500 mt-1">Bu faizdən yuxarı nəticə «Keçdi» sayılır və sertifikat verilir. Dəyişsəniz, bu imtahanın köhnə nəticələri də yeni faizlə göstərilir.</p>
+              </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Vaxt limiti (dəqiqə, boş = limitsiz)</label>
                 <input type="number" min={1} value={form.timeLimitMinutes}

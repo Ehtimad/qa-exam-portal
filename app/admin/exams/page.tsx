@@ -21,6 +21,7 @@ export default async function AdminExamsPage() {
     startsAt: exams.startsAt,
     endsAt: exams.endsAt,
     targetUsers: exams.targetUsers,
+    passPct: exams.passPct,
     isActive: exams.isActive,
     shuffleQuestions: exams.shuffleQuestions,
     shuffleOptions: exams.shuffleOptions,

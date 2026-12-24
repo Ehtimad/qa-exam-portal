@@ -97,6 +97,7 @@ export async function POST(req: NextRequest) {
     name,
     email,
     password:      hash,
+    mustChangePassword: true, // the admin's password is one-time
     role,
     groupId:       groupId ?? null,
     groupName,

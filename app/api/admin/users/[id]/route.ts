@@ -60,7 +60,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const updates: Record<string, unknown> = { name, email, groupId: groupId ?? null, groupName };
   // Teachers cannot change a student's role
   if (role && session.user.role !== "teacher") updates.role = role;
-  if (newPassword) updates.password = await bcrypt.hash(newPassword, 12);
+  if (newPassword) {
+    updates.password = await bcrypt.hash(newPassword, 12);
+    updates.mustChangePassword = true; // one-time: the user sets their own at the next sign-in
+  }
 
   await db.update(users).set(updates).where(eq(users.id, id));
 

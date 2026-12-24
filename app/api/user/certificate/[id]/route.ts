@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPassPct } from "@/lib/settings";
+import { passPctFor } from "@/lib/pass";
 import { auth } from "@/lib/auth";
 import { getAttemptForPdf } from "@/lib/attempt-access";
 import { pdfResponse } from "@/lib/pdf/doc";
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { attempt } = found;
 
   const pct = Math.round((attempt.score / attempt.maxScore) * 100);
-  const passPct = await getPassPct();
+  const passPct = await passPctFor(attempt.examId);
   if (pct < passPct) {
     return NextResponse.json({ error: `Sertifikat yalnız keçən tələbələrə verilir (≥${passPct}%)` }, { status: 403 });
   }

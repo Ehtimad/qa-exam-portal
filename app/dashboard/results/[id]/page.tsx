@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { getPassPct } from "@/lib/settings";
+import { passPctFor } from "@/lib/pass";
 import { db } from "@/lib/db";
 import { examAttempts, exams } from "@/lib/schema";
 import { eq, and } from "drizzle-orm";
@@ -26,7 +26,7 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
     : [];
 
   const pct = Math.round((attempt.score / attempt.maxScore) * 100);
-  const passPct = await getPassPct();
+  const passPct = await passPctFor(attempt.examId);
   const passed = pct >= passPct;
 
   const dur = attempt.duration

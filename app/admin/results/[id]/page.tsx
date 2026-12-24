@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { getPassPct } from "@/lib/settings";
+import { passPctFor } from "@/lib/pass";
 import { db } from "@/lib/db";
 import { examAttempts, users } from "@/lib/schema";
 import { eq } from "drizzle-orm";
@@ -16,6 +16,7 @@ export default async function AdminResultDetailPage({ params }: { params: Promis
   const [attempt] = await db
     .select({
       id: examAttempts.id,
+      examId: examAttempts.examId,
       answers: examAttempts.answers,
       questionOrder: examAttempts.questionOrder,
       optionOrders: examAttempts.optionOrders,
@@ -37,7 +38,7 @@ export default async function AdminResultDetailPage({ params }: { params: Promis
   if (!attempt) notFound();
 
   const pct = Math.round((attempt.score / attempt.maxScore) * 100);
-  const passPct = await getPassPct();
+  const passPct = await passPctFor(attempt.examId);
   const passed = pct >= passPct;
   const dur = attempt.duration
     ? `${Math.floor(attempt.duration / 60)} dəq ${attempt.duration % 60} san`

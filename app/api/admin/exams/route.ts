@@ -29,6 +29,7 @@ const examSchema = z.object({
   removeCategories: z.array(z.string().min(1).max(100)).max(50).optional(),
   kind: z.enum(["classic", "graded"]).optional(),
   targetUsers: z.array(z.string().min(1)).max(500).optional(),
+  passPct: z.number().int().min(1).max(100).nullable().optional(),
 });
 
 export async function GET() {
@@ -47,6 +48,7 @@ export async function GET() {
     startsAt:         exams.startsAt,
     endsAt:           exams.endsAt,
     targetUsers:      exams.targetUsers,
+    passPct:          exams.passPct,
     isActive:         exams.isActive,
     shuffleQuestions: exams.shuffleQuestions,
     shuffleOptions:   exams.shuffleOptions,
@@ -80,7 +82,7 @@ export async function POST(req: NextRequest) {
   const parsed = examSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Məlumatlar düzgün deyil" }, { status: 400 });
 
-  const { title, groupId, timeLimitMinutes, questionCount, startsAt, endsAt, isActive = false, shuffleQuestions = true, shuffleOptions = true, questionIds = [], kind = "classic", addCategories = [], targetUsers } = parsed.data;
+  const { title, groupId, timeLimitMinutes, questionCount, startsAt, endsAt, isActive = false, shuffleQuestions = true, shuffleOptions = true, questionIds = [], kind = "classic", addCategories = [], targetUsers, passPct } = parsed.data;
   const isTeacher = session.user.role === "teacher";
 
   const [exam] = await db.insert(exams).values({
@@ -92,6 +94,7 @@ export async function POST(req: NextRequest) {
     questionCount: questionCount ?? null,
     startsAt: startsAt ? new Date(startsAt) : null,
     targetUsers: idsColumn(targetUsers),
+    passPct: passPct ?? 70,
     endsAt: endsAt ? new Date(endsAt) : null,
     isActive,
     shuffleQuestions,

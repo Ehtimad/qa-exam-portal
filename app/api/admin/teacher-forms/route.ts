@@ -6,6 +6,7 @@ import { eq, desc } from "drizzle-orm";
 import { canManageForms } from "@/lib/rbac";
 import { initDatabase } from "@/lib/init-db";
 import { idsColumn, parseIds } from "@/lib/targets";
+import { announceSurvey } from "@/lib/surveys";
 
 export async function GET() {
   await initDatabase();
@@ -42,10 +43,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const { title, description, questions, targetGroups } = await req.json() as {
+  const { title, description, questions, targetGroups, showResults } = await req.json() as {
     title: string;
     description?: string;
     targetGroups?: string[];
+    showResults?: boolean;
     questions: { text: string; type: "single" | "multiple" | "open"; options?: string[] }[];
   };
 
@@ -58,8 +60,10 @@ export async function POST(req: NextRequest) {
     description: description?.trim() || null,
     questions:   JSON.stringify(questions),
     targetGroups: idsColumn(targetGroups),
+    showResults: !!showResults,
     isActive:    true,
   }).returning({ id: teacherForms.id });
 
+  await announceSurvey(form.id).catch((e) => console.error("[survey announce]", e));
   return NextResponse.json({ success: true, id: form.id }, { status: 201 });
 }

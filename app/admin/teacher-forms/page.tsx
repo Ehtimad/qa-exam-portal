@@ -19,6 +19,7 @@ interface TeacherForm {
   answerCount: number;
   createdAt: string;
   targetGroups: string[];
+  showResults: boolean;
 }
 
 interface Group { id: string; name: string }
@@ -100,6 +101,7 @@ function FormModal({ form, groups, onClose, onSaved }: { form?: TeacherForm; gro
   const [title, setTitle] = useState(form?.title ?? "");
   const [description, setDescription] = useState(form?.description ?? "");
   const [targetGroups, setTargetGroups] = useState<string[]>(form?.targetGroups ?? []);
+  const [showResults, setShowResults] = useState<boolean>(form?.showResults ?? false);
   const [questions, setQuestions] = useState<FormQuestion[]>(
     form?.questions?.length ? form.questions.map((q) => ({ ...q, options: q.options ? [...q.options] : undefined })) : [{ text: "", type: "open" }],
   );
@@ -122,7 +124,7 @@ function FormModal({ form, groups, onClose, onSaved }: { form?: TeacherForm; gro
     const res = await fetch(form ? `/api/admin/teacher-forms/${form.id}` : "/api/admin/teacher-forms", {
       method: form ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, description, questions, targetGroups }),
+      body: JSON.stringify({ title, description, questions, targetGroups, showResults }),
     });
     setLoading(false);
     if (res.ok) { onSaved(); onClose(); }
@@ -134,7 +136,7 @@ function FormModal({ form, groups, onClose, onSaved }: { form?: TeacherForm; gro
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-xl my-4">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-xl my-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <div className="p-6 space-y-4">
           <h2 className="text-lg font-semibold text-gray-900">{form ? "Sorğunu redaktə et" : "Yeni Sorğu Yarat"}</h2>
           {form && form.answerCount > 0 && (
@@ -161,6 +163,14 @@ function FormModal({ form, groups, onClose, onSaved }: { form?: TeacherForm; gro
             />
             <p className="text-xs text-gray-500 mt-1">Bir və ya bir neçə qrup seçin. Boş qalsa, müəllimin sorğusunu öz tələbələri, adminin sorğusunu bütün tələbələr görür.</p>
           </div>
+
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" checked={showResults} onChange={(e) => setShowResults(e.target.checked)} className="w-4 h-4 mt-0.5 accent-blue-600" />
+            <span className="text-sm text-gray-700">
+              Nəticələri tələbələrə göstər
+              <span className="block text-xs text-gray-500">Cavab verən tələbə hər sualın ümumi nəticəsini görür (adlar göstərilmir).</span>
+            </span>
+          </label>
 
           <div className="space-y-3">
             <p className="text-sm font-medium text-gray-700">Suallar</p>
@@ -203,7 +213,7 @@ function AnswersModal({ form, onClose }: { form: TeacherForm; onClose: () => voi
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl my-4">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl my-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <div className="p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-gray-900">{form.title} — Cavablar</h2>
@@ -310,7 +320,7 @@ export default function TeacherFormsPage() {
                 </div>
                 {f.description && <p className="text-sm text-gray-500 mt-0.5">{f.description}</p>}
                 <p className="text-xs text-gray-400 mt-1">
-                  {f.questions.length} sual · {f.answerCount} cavab · {f.targetGroups?.length ? groupNames(f.targetGroups) || `${f.targetGroups.length} qrup` : "Bütün tələbələr"}
+                  {f.questions.length} sual · {f.answerCount} cavab · {f.showResults ? "nəticə açıq · " : ""}{f.targetGroups?.length ? groupNames(f.targetGroups) || `${f.targetGroups.length} qrup` : "Bütün tələbələr"}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 flex-shrink-0">

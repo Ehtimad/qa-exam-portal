@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { getPassPct } from "@/lib/settings";
+import { passPctLookupAll } from "@/lib/pass";
 import { db } from "@/lib/db";
 import { users, examAttempts } from "@/lib/schema";
 import { eq, count, sql, and, isNull } from "drizzle-orm";
@@ -12,7 +12,7 @@ export default async function AdminPage() {
   if (!session || !isStaff(session.user.role)) redirect("/dashboard");
 
   const isTeacher = session.user.role === "teacher";
-  const passPct = await getPassPct();
+  const passOf = await passPctLookupAll();
 
   const [totalStudents] = await db
     .select({ count: count() })
@@ -33,6 +33,7 @@ export default async function AdminPage() {
     .select({
       id: examAttempts.id,
       score: examAttempts.score,
+      examId: examAttempts.examId,
       maxScore: examAttempts.maxScore,
       correctAnswers: examAttempts.correctAnswers,
       completedAt: examAttempts.completedAt,
@@ -104,7 +105,7 @@ export default async function AdminPage() {
                       {a.score}/{a.maxScore}
                     </td>
                     <td className="py-3 text-right">
-                      <span className={`font-medium ${pct >= passPct ? "text-green-600" : pct >= 50 ? "text-amber-600" : "text-red-600"}`}>
+                      <span className={`font-medium ${pct >= passOf(a.examId) ? "text-green-600" : pct >= 50 ? "text-amber-600" : "text-red-600"}`}>
                         {pct}%
                       </span>
                     </td>

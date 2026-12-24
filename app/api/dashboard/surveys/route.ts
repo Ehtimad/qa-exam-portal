@@ -5,23 +5,9 @@ import { teacherForms, teacherFormAnswers, users } from "@/lib/schema";
 import { eq, and } from "drizzle-orm";
 import { initDatabase } from "@/lib/init-db";
 import { getMe } from "@/lib/scope";
-import { parseIds } from "@/lib/targets";
+import { surveyResults, visibleForms } from "@/lib/surveys";
 
-/**
- * Active surveys this student sees: those sent to their group, and those sent to
- * no group in particular by their own teacher or by an admin / manager.
- */
-async function visibleForms(me: { id: string; groupId: string | null; teacherId: string | null }) {
-  const rows = await db.select({ form: teacherForms, authorRole: users.role })
-    .from(teacherForms)
-    .leftJoin(users, eq(teacherForms.teacherId, users.id))
-    .where(eq(teacherForms.isActive, true));
-  return rows.filter(({ form, authorRole }) => {
-    const groups = parseIds(form.targetGroups);
-    if (groups.length > 0) return !!me.groupId && groups.includes(me.groupId);
-    return form.teacherId === me.teacherId || authorRole === "admin" || authorRole === "manager";
-  }).map((r) => r.form);
-}
+
 
 export async function GET() {
   await initDatabase();
@@ -35,17 +21,23 @@ export async function GET() {
 
   // Which ones has the student already answered?
   const answered = await db
-    .select({ formId: teacherFormAnswers.formId })
+    .select({ formId: teacherFormAnswers.formId, answers: teacherFormAnswers.answers })
     .from(teacherFormAnswers)
     .where(eq(teacherFormAnswers.studentId, session.user.id));
 
-  const answeredIds = new Set(answered.map((a) => a.formId));
+  const mine = new Map(answered.map((a) => [a.formId, a.answers]));
 
-  const enriched = activeForms.map((f) => ({
-    ...f,
+  const enriched = await Promise.all(activeForms.map(async (f) => ({
+    id: f.id,
+    title: f.title,
+    description: f.description,
+    createdAt: f.createdAt,
     questions: JSON.parse(f.questions),
-    answered: answeredIds.has(f.id),
-  }));
+    answered: mine.has(f.id),
+    myAnswers: mine.has(f.id) ? JSON.parse(mine.get(f.id) ?? "{}") : null,
+    // the results, when the author chose to show them, after the student answered
+    results: f.showResults && mine.has(f.id) ? await surveyResults(f) : null,
+  })));
 
   return NextResponse.json({ forms: enriched });
 }
@@ -69,7 +61,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Sorğu tapılmadı və ya aktiv deyil" }, { status: 404 });
   }
 
-  // Prevent duplicate submission
+  // one answer per student: a second send replaces the first
   const [existing] = await db
     .select({ id: teacherFormAnswers.id })
     .from(teacherFormAnswers)
@@ -80,7 +72,11 @@ export async function POST(req: NextRequest) {
     .limit(1);
 
   if (existing) {
-    return NextResponse.json({ error: "Bu sorğuya artıq cavab vermişsiniz" }, { status: 409 });
+    // the student changes their answer (allowed while the survey is active)
+    await db.update(teacherFormAnswers)
+      .set({ answers: JSON.stringify(answers), submittedAt: new Date() })
+      .where(eq(teacherFormAnswers.id, existing.id));
+    return NextResponse.json({ success: true, updated: true });
   }
 
   await db.insert(teacherFormAnswers).values({

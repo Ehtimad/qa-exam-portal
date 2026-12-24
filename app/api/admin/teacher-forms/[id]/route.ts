@@ -6,6 +6,7 @@ import { eq, and } from "drizzle-orm";
 import { canManageForms } from "@/lib/rbac";
 import { initDatabase } from "@/lib/init-db";
 import { idsColumn, parseIds } from "@/lib/targets";
+import { announceSurvey } from "@/lib/surveys";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await initDatabase();
@@ -75,9 +76,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
   if (body.description !== undefined) updates.description = String(body.description ?? "").trim() || null;
   if (body.isActive !== undefined) updates.isActive = body.isActive;
+  if (body.showResults !== undefined) updates.showResults = !!body.showResults;
   if (body.questions !== undefined) updates.questions = JSON.stringify(body.questions);
 
   await db.update(teacherForms).set(updates).where(eq(teacherForms.id, id));
+  // turned on again, or sent to other groups: let those students know
+  const groupsChanged = body.targetGroups !== undefined && updates.targetGroups !== form.targetGroups;
+  if ((body.isActive === true && !form.isActive) || (groupsChanged && (updates.isActive ?? form.isActive))) {
+    await announceSurvey(id).catch((e) => console.error("[survey announce]", e));
+  }
   return NextResponse.json({ success: true });
 }
 

@@ -69,7 +69,7 @@ export function CreateUserModal({ onClose, teacherMode = false }: { onClose: () 
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <h2 className="text-lg font-semibold text-gray-900 mb-5">
           {teacherMode ? "Yeni Tələbə Əlavə Et" : "Yeni İstifadəçi Yarat"}
         </h2>
@@ -81,13 +81,14 @@ export function CreateUserModal({ onClose, teacherMode = false }: { onClose: () 
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">E-poçt</label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+            <input type="email" name="new-user-email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Şifrə</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6}
+            <label className="block text-sm font-medium text-gray-700 mb-1">Şifrə <span className="text-gray-400 font-normal">(birdəfəlik)</span></label>
+            <input type="password" name="new-user-password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <p className="text-xs text-gray-500 mt-1">İstifadəçi ilk girişdə bu şifrəni öz şifrəsi ilə əvəz etməlidir.</p>
           </div>
           {!teacherMode && (
             <div>
@@ -186,7 +187,7 @@ export function EditUserModal({ user, onClose }: { user: User; onClose: () => vo
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <h2 className="text-lg font-semibold text-gray-900 mb-5">İstifadəçini redaktə et</h2>
 
         <div className="space-y-4">
@@ -221,10 +222,10 @@ export function EditUserModal({ user, onClose }: { user: User; onClose: () => vo
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Yeni şifrə <span className="text-gray-400 font-normal">(istəyə bağlı)</span>
+              Yeni şifrə <span className="text-gray-400 font-normal">(istəyə bağlı, birdəfəlik)</span>
             </label>
             <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Boş buraxılsa dəyişdirilməz" minLength={6}
+              placeholder="Boş buraxılsa dəyişdirilməz" minLength={6} autoComplete="new-password" name="reset-password"
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           {error && <p className="text-red-600 text-sm">{error}</p>}
@@ -267,7 +268,7 @@ function SoftDeleteModal({ user, onClose }: { user: User; onClose: () => void })
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <h2 className="text-lg font-semibold text-gray-900 mb-2">İstifadəçini sil</h2>
         <p className="text-sm text-gray-500 mb-4">
           <strong>{user.name ?? user.email}</strong> hesabı deaktiv ediləcək. Silmə səbəbini daxil edin.
@@ -315,10 +316,17 @@ export function UserRow({ student, showRole, canApprove, canBlock = false }: { s
   async function handleImpersonate() {
     if (!confirm(`"${student.name ?? student.email}" istifadəçisi kimi daxil olmaq istədiyinizə əminsiniz?`)) return;
     setActionLoading("impersonate");
+    // open the tab right on the click: a tab opened after a network wait is often blocked
+    const tab = window.open("about:blank", "_blank");
     const res = await fetch(`/api/admin/users/${student.id}/impersonate`, { method: "POST" });
     if (res.ok) {
       const { token } = await res.json();
-      window.open(`/auth/impersonate?token=${token}`, "_blank");
+      const url = `/auth/impersonate?token=${token}`;
+      if (tab) tab.location.href = url; else window.location.href = url;
+    } else {
+      tab?.close();
+      const d = await res.json().catch(() => ({}));
+      alert(d.error ?? "Giriş alınmadı");
     }
     setActionLoading(null);
   }

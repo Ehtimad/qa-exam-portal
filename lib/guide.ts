@@ -27,6 +27,7 @@ const RULES: Rule[] = [
       "«Qeydiyyat» səhifəsində ad soyad, e-poçt, şifrə yazın, qrupunuzu və müəlliminizi seçin.",
       "Hesabınızı müəllim və ya admin təsdiqləyəndən sonra daxil ola bilərsiniz.",
       "Daxil olanda Şəxsi Kabinet açılır: imtahanlar, nəticələr və menyu buradadır.",
+      "Admin sizə şifrə veribsə, o birdəfəlikdir: ilk girişdə özünüzə yeni şifrə seçməlisiniz.",
     ],
     notes: ["Telefondan da istifadə etmək olar: menyu sağ yuxarıdakı ☰ düyməsindədir."],
   } },
@@ -52,7 +53,7 @@ const RULES: Rule[] = [
     steps: [
       "Hər imtahan 100 bal üzərindən qiymətləndirilir. Hər sualın öz balı var: çətin sual daha çox bal gətirir.",
       "Çox cavablı suallarda qismən bal verilə bilər: yanlış seçim düzgün seçimin balını azaldır.",
-      "Keçid həddindən (admin təyin edir, adətən 70%) yuxarı nəticə «Keçdi» sayılır.",
+      "Hər imtahanın öz keçid faizi var (imtahan kartında yazılır, adətən 70%). Ondan yuxarı nəticə «Keçdi» sayılır.",
     ],
   } },
   { show: student, section: {
@@ -75,7 +76,7 @@ const RULES: Rule[] = [
     id: "student-other", title: "Materiallar, sorğular, rəylər, mesajlar",
     steps: [
       "Materiallar: müəllimin paylaşdığı dərs materialları.",
-      "Sorğular: müəllimin sorğularına cavab verin.",
+      "Sorğular: yeni sorğu gələndə menyuda qırmızı rəqəm, kabinetdə xəbərdarlıq və 🔔 bildirişi görünür. Cavabı sonra «Cavabı dəyiş» ilə dəyişə bilərsiniz; müəllim icazə veribsə, «Nəticələr» düyməsi ilə ümumi nəticəni görürsünüz.",
       "Rəylər: öz müəlliminizə qiymət və şərh yazın, müəllimin sizə yazdığı rəyləri oxuyun.",
       "Mesajlar: öz qrupunuzdakı tələbələr, müəlliminiz və admin ilə yazışma. Bildirişlər zəng (🔔) işarəsindədir.",
       "Materiallar və imtahanlar yalnız öz qrupunuz üçün (və ümumi) olanlardır.",
@@ -92,12 +93,11 @@ const RULES: Rule[] = [
     ],
   } },
   { show: canAssignRoles, section: {
-    id: "roles", title: "Rollar, icazələr və keçid faizi", where: "Panel → İstifadəçilər → Rollar",
+    id: "roles", title: "Rollar və icazələr", where: "Panel → İstifadəçilər → Rollar",
     steps: [
       "Cədvəldə hər rol üçün nəyi edə biləcəyini işarələyin və «Saxla» basın. Dəyişiklik bir neçə saniyəyə hamı üçün qüvvəyə minir.",
       "Admin həmişə hər şeyi edə bilər: bu sütun dəyişdirilmir.",
       "«Tələbə: öz qrupundan kənar» bölməsində tələbəyə əlavə icazə verin: başqa qruplara yazmaq, istənilən müəllimə rəy, bütün materiallar.",
-      "«Keçid faizi»: bu faizdən yuxarı nəticə «Keçdi» sayılır və sertifikat verilir.",
       "«Standarta qaytar» ilkin qaydaları geri gətirir (saxlamaq lazımdır).",
     ],
   } },
@@ -119,9 +119,9 @@ const RULES: Rule[] = [
   { show: canManageUsers, section: {
     id: "users-admin", title: "İstifadəçiləri idarə etmək (admin)", where: "Panel → İstifadəçilər",
     steps: [
-      "Tələbə və ya işçi yaradın, redaktə edin, rol təyin edin, şifrəsini dəyişin.",
+      "Tələbə və ya işçi yaradın, redaktə edin, rol təyin edin, şifrəsini dəyişin. Adminin verdiyi şifrə birdəfəlikdir: istifadəçi növbəti girişdə onu öz şifrəsi ilə əvəz etməlidir.",
       "Silmə hesabı deaktiv edir: səbəb yazılır, nəticələr itmir.",
-      "«Giriş» düyməsi tələbənin kabinetini onun gözü ilə yeni tab-da açır («Admin görünüşü»).",
+      "«Giriş» düyməsi tələbənin kabinetini onun gözü ilə yeni tab-da açır («Admin görünüşü»). Brauzerdə giriş bütün tablar üçün ortaqdır: geri qayıtmaq üçün tələbə menyusundakı «← Admin-ə qayıt» düyməsinə basın.",
       "Online: son 5 dəqiqədə aktiv olanlar. Fəaliyyət: kim nə etdiyinin jurnalı.",
     ],
   } },
@@ -147,6 +147,7 @@ const RULES: Rule[] = [
       "Başlıq yazın və qrup seçin (boş = bütün qruplar).",
       "«Tələbələr»: imtahanı qrupdakı bir və ya bir neçə tələbəyə ayrıca göndərmək üçün onları seçin. Boş qalsa, bütün qrup görür.",
       "«Suallar hansı qrupdan götürülsün» siyahısından ISTQB, Automation və s. seçin, seçilən qrupun bütün sualları imtahana düşür. Tək-tək sual üçün siyahıdakı «Suallar» düyməsindən istifadə edin.",
+      "Keçid faizi (standart 70%): bu faizdən yuxarı nəticə «Keçdi» sayılır və sertifikat verilir. Sonradan dəyişsəniz, köhnə nəticələr də yeni faizlə göstərilir.",
       "Vaxt limiti (dəqiqə) və hər tələbəyə düşən sual sayını yazın. Məsələn, 98 suallıq bazadan 30 sual: hər tələbəyə oxşar qruplardan 30 fərqli sual düşür.",
       "Başlama və bitmə vaxtı: tələbə yalnız bu aralıqda başlaya bilər. Boş qalsa, dərhal açıqdır və limitsiz qalır.",
       "«Aktiv» işarəsi imtahanı tələbələrə göstərir. «Sualları/Variantları qarışdır» hər tələbəyə fərqli ardıcıllıq verir.",
@@ -194,6 +195,7 @@ const RULES: Rule[] = [
     steps: [
       "Tək seçimli, çox seçimli və ya açıq suallı sorğu yaradın. «Kimə» sahəsində bir və ya bir neçə qrup seçin; boş qalsa, müəllimin sorğusunu öz tələbələri, adminin sorğusunu bütün tələbələr görür.",
       "«Redaktə» ilə başlığı, sualları və qrupları dəyişin. Cavablara «Cavablar» düyməsi ilə baxın.",
+      "«Nəticələri tələbələrə göstər» seçilsə, cavab verən tələbə hər sualın ümumi nəticəsini görür (adlar göstərilmir). Yeni və ya yenidən aktiv edilən sorğu barədə tələbələrə bildiriş gedir.",
     ],
   } },
   { show: (r) => isStaff(r) && canGiveFeedback(r), section: {

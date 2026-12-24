@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPassPct } from "@/lib/settings";
+import { passPctFor } from "@/lib/pass";
 import { auth } from "@/lib/auth";
 import { loadAttemptQuestions, scoreRows } from "@/lib/attempt-view";
 import { getAttemptForPdf } from "@/lib/attempt-access";
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     correctAnswers: attempt.correctAnswers, totalQuestions: attempt.totalQuestions,
     duration: attempt.duration,
     viewer: found.viewer,
-    passPct: await getPassPct(),
+    passPct: await passPctFor(attempt.examId),
     questions: scored.map(({ q, given, earned, points, status }) => ({
       text: q.text, options: q.options, correctAnswers: q.correctAnswers, explanation: q.explanation,
       given, earned, points, status,

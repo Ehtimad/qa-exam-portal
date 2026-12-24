@@ -27,6 +27,14 @@ export const authConfig = {
       ) {
         return Response.redirect(new URL("/auth/signin", nextUrl));
       }
+      // A one-time password from the admin must be replaced before anything else
+      const mustChange = !!(auth as { user?: { mustChangePassword?: boolean } } | null)?.user?.mustChangePassword;
+      if (isLoggedIn && mustChange && path !== "/auth/change-password") {
+        return Response.redirect(new URL("/auth/change-password", nextUrl));
+      }
+      if (path === "/auth/change-password") {
+        return isLoggedIn ? true : Response.redirect(new URL("/auth/signin", nextUrl));
+      }
       // Redirect logged-in staff directly to /admin (skip if impersonating)
       const impersonatedBy = (auth as { user?: { impersonatedBy?: string } } | null)?.user?.impersonatedBy;
       if (path === "/dashboard" && staff && !impersonatedBy) {
@@ -44,6 +52,7 @@ export const authConfig = {
         token.role = (user as { role?: string }).role;
         token.groupId = (user as { groupId?: string }).groupId;
         token.impersonatedBy = (user as { impersonatedBy?: string }).impersonatedBy;
+        token.mustChangePassword = !!(user as { mustChangePassword?: boolean }).mustChangePassword;
       }
       return token;
     },
@@ -53,6 +62,7 @@ export const authConfig = {
         session.user.role = token.role as string;
         session.user.groupId = token.groupId as string | undefined;
         session.user.impersonatedBy = token.impersonatedBy as string | undefined;
+        session.user.mustChangePassword = !!token.mustChangePassword;
       }
       return session;
     },

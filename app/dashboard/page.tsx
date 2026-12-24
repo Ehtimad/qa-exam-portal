@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
-import { getPassPct } from "@/lib/settings";
+import { pendingSurveyCount } from "@/lib/surveys";
+import { passPctLookupAll, validPassPct } from "@/lib/pass";
 import { db } from "@/lib/db";
 import { examAttempts, examSessions, examQuestions, exams, questions, users } from "@/lib/schema";
 import { eq, desc, and, isNull, inArray } from "drizzle-orm";
@@ -17,7 +18,7 @@ import NotificationBell from "@/components/NotificationBell";
 import NavBadges from "@/components/NavBadges";
 
 type ExamCard = {
-  id: string; title: string; questionCount: number; timeLimitMinutes: number | null;
+  id: string; title: string; questionCount: number; timeLimitMinutes: number | null; passPct: number;
   startsAt: Date | null; endsAt: Date | null;
   state: "open" | "not_started" | "ended"; attemptId: string | null; inProgress: boolean;
 };
@@ -50,6 +51,7 @@ async function getExamCards(userId: string, groupId: string | null, activeExamId
       const pool = rows.filter((r) => r.examId === e.id);
       return {
         id: e.id, title: e.title, timeLimitMinutes: e.timeLimitMinutes, startsAt: e.startsAt, endsAt: e.endsAt,
+        passPct: validPassPct(e.passPct) ?? 70,
         questionCount: e.questionCount ? Math.min(e.questionCount, countGroups(pool)) : pool.length,
         state: examWindowState(e),
         attemptId: attemptFor(e),
@@ -80,7 +82,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     .limit(10);
 
   const { error: startError } = await searchParams;
-  const passPct = await getPassPct();
+  const passOf = await passPctLookupAll();
 
   const [activeSession] = await db
     .select({ id: examSessions.id, examId: examSessions.examId })
@@ -100,6 +102,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // percentages: older attempts are out of 500 or the raw total, newer ones out of 100
   const bestPct = hasAttempt ? Math.max(...attempts.map((a) => Math.round((a.score / a.maxScore) * 100))) : 0;
   const hasActiveSession = !!activeSession;
+  const pendingSurveys = await pendingSurveyCount(session.user.id);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -111,6 +114,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <AdsBanner />
 
         <h1 className="text-2xl font-bold text-gray-900 mb-6">Şəxsi Kabinet</h1>
+
+        {pendingSurveys > 0 && (
+          <Link href="/dashboard/surveys" className="flex items-center justify-between gap-3 mb-6 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 hover:bg-amber-100">
+            <span className="text-sm font-medium">📝 Sizi {pendingSurveys} yeni sorğu gözləyir</span>
+            <span className="text-sm font-semibold whitespace-nowrap">Cavabla →</span>
+          </Link>
+        )}
 
         <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-6 sm:mb-8">
           <div className="card text-center !p-3 sm:!p-6">
@@ -144,7 +154,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                   <p className="text-gray-500 text-sm mt-1">
                     {c.questionCount} sual
                     {c.timeLimitMinutes ? ` · ${c.timeLimitMinutes} dəq` : ""}
-                    {` · Maksimum ${EXAM_MAX_SCORE} bal`}
+                    {` · Maksimum ${EXAM_MAX_SCORE} bal · Keçid ${c.passPct}%`}
                   </p>
                   {(c.startsAt || c.endsAt) && (
                     <p className="text-gray-400 text-xs mt-1">
@@ -211,7 +221,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                           {attempt.score}/{attempt.maxScore}
                         </td>
                         <td className="py-3 text-right">
-                          <span className={`font-medium ${pct >= passPct ? "text-green-600" : pct >= 50 ? "text-amber-600" : "text-red-600"}`}>
+                          <span className={`font-medium ${pct >= passOf(attempt.examId) ? "text-green-600" : pct >= 50 ? "text-amber-600" : "text-red-600"}`}>
                             {pct}%
                           </span>
                         </td>

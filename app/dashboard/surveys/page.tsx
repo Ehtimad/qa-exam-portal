@@ -16,11 +16,52 @@ interface TeacherForm {
   questions: FormQuestion[];
   answered: boolean;
   createdAt: string;
+  myAnswers: Record<number, string | string[]> | null;
+  results: {
+    total: number;
+    questions: { text: string; type: string; counts?: { option: string; count: number }[]; texts?: string[] }[];
+  } | null;
+}
+
+function Results({ r }: { r: NonNullable<TeacherForm["results"]> }) {
+  return (
+    <div className="mt-4 border-t border-gray-100 pt-4 space-y-4">
+      <p className="text-xs text-gray-500">Ümumi nəticə · {r.total} cavab</p>
+      {r.questions.map((q, i) => {
+        const max = Math.max(1, ...(q.counts ?? []).map((c) => c.count));
+        return (
+          <div key={i}>
+            <p className="text-sm font-medium text-gray-800 mb-2">{i + 1}. {q.text}</p>
+            {q.counts ? (
+              <div className="space-y-1.5">
+                {q.counts.map((c) => (
+                  <div key={c.option} className="text-sm">
+                    <div className="flex justify-between text-gray-700"><span>{c.option}</span><span className="text-gray-500">{c.count}</span></div>
+                    <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-blue-500 rounded-full" style={{ width: `${(c.count / max) * 100}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (q.texts ?? []).length === 0 ? (
+              <p className="text-sm text-gray-400">Cavab yoxdur</p>
+            ) : (
+              <ul className="space-y-1 max-h-48 overflow-y-auto">
+                {(q.texts ?? []).map((t, k) => <li key={k} className="text-sm text-gray-700 bg-gray-50 rounded-lg px-3 py-1.5">{t}</li>)}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function SurveyCard({ form, onAnswered }: { form: TeacherForm; onAnswered: () => void }) {
   const [open, setOpen] = useState(false);
-  const [answers, setAnswers] = useState<Record<number, string | string[]>>({});
+  const [showRes, setShowRes] = useState(false);
+  const [answers, setAnswers] = useState<Record<number, string | string[]>>(form.myAnswers ?? {});
+  useEffect(() => { setAnswers(form.myAnswers ?? {}); }, [form.myAnswers]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -49,35 +90,34 @@ function SurveyCard({ form, onAnswered }: { form: TeacherForm; onAnswered: () =>
     else { setOpen(false); onAnswered(); }
   }
 
-  if (form.answered) {
-    return (
-      <div className="card opacity-60">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="font-medium text-gray-700">{form.title}</h3>
-            {form.description && <p className="text-sm text-gray-400 mt-0.5">{form.description}</p>}
-          </div>
-          <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">Cavablandı</span>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="card">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="font-medium text-gray-900">{form.title}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className={`font-medium ${form.answered ? "text-gray-700" : "text-gray-900"}`}>{form.title}</h3>
+            {form.answered
+              ? <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">Cavablandı</span>
+              : <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full">Yeni</span>}
+          </div>
           {form.description && <p className="text-sm text-gray-500 mt-0.5">{form.description}</p>}
           <p className="text-xs text-gray-400 mt-1">{form.questions.length} sual</p>
         </div>
-        <button
-          onClick={() => setOpen((o) => !o)}
-          className="btn-primary text-sm"
-        >
-          {open ? "Bağla" : "Cavabla"}
-        </button>
+        <div className="flex gap-2">
+          {form.results && !open && (
+            <button onClick={() => setShowRes((v) => !v)} className="btn-secondary text-sm">
+              {showRes ? "Nəticələri gizlət" : "Nəticələr"}
+            </button>
+          )}
+          <button
+            onClick={() => { setOpen((o) => !o); setShowRes(false); }}
+            className={form.answered ? "btn-secondary text-sm" : "btn-primary text-sm"}
+          >
+            {open ? "Bağla" : form.answered ? "Cavabı dəyiş" : "Cavabla"}
+          </button>
+        </div>
       </div>
+      {showRes && form.results && <Results r={form.results} />}
 
       {open && (
         <form onSubmit={handleSubmit} className="mt-4 space-y-4 border-t border-gray-100 pt-4">
@@ -121,9 +161,9 @@ function SurveyCard({ form, onAnswered }: { form: TeacherForm; onAnswered: () =>
 
           <div className="flex gap-3">
             <button type="submit" disabled={loading} className="btn-primary">
-              {loading ? "Göndərilir..." : "Cavabları göndər"}
+              {loading ? "Göndərilir..." : form.answered ? "Dəyişikliyi saxla" : "Cavabları göndər"}
             </button>
-            <button type="button" onClick={() => setOpen(false)} className="btn-secondary">
+            <button type="button" onClick={() => { setOpen(false); setAnswers(form.myAnswers ?? {}); }} className="btn-secondary">
               Ləğv et
             </button>
           </div>
