@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { examAttempts, examSessions, questions } from "@/lib/schema";
 import { calculateExamScore } from "@/lib/scoring";
+import { EXAM_MAX_SCORE } from "@/lib/exam-pick";
 import { eq, and, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity";
@@ -76,10 +77,13 @@ export async function POST(req: NextRequest) {
     correctAnswers: questions.correctAnswers,
   }).from(questions).where(inArray(questions.id, questionOrder));
 
-  // Dynamic maxScore = sum of all question points in this exam
-  const dynamicMax = dbQs.reduce((sum, q) => sum + q.points, 0);
+  // 100-point scale: the raw points of this student's questions are scaled so that
+  // a full score is 100, whatever number of questions and points the exam has.
+  const rawMax = dbQs.reduce((sum, q) => sum + q.points, 0);
+  const dynamicMax = EXAM_MAX_SCORE;
 
-  const { score, correctCount } = calculateExamScore(answers, questionOrder, optionOrders, dbQs, dynamicMax);
+  const { score: rawScore, correctCount } = calculateExamScore(answers, questionOrder, optionOrders, dbQs);
+  const score = rawMax > 0 ? Math.round((rawScore * EXAM_MAX_SCORE / rawMax) * 100) / 100 : 0;
 
   const [inserted] = await db.insert(examAttempts).values({
     id: crypto.randomUUID(),

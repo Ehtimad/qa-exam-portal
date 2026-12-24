@@ -14,10 +14,11 @@ interface Question {
   explanation?: string | null;
   teacherId?: string | null;
   category?: string | null;
+  similarGroup?: string | null;
 }
 
 // Suggested categories; any new name typed in the form also works.
-const BASE_CATEGORIES = ["ISTQB", "Java QA Automation"];
+const BASE_CATEGORIES = ["ISTQB", "Automation"];
 
 interface Teacher { id: string; name: string; }
 
@@ -32,11 +33,12 @@ interface FormState {
   imageUrl: string;
   explanation: string;
   category: string;
+  similarGroup: string;
 }
 
 const EMPTY_FORM: FormState = {
   text: "", type: "single", points: 5,
-  options: ["", "", "", ""], correctAnswers: [], imageUrl: "", explanation: "", category: "ISTQB",
+  options: ["", "", "", ""], correctAnswers: [], imageUrl: "", explanation: "", category: "ISTQB", similarGroup: "",
 };
 
 // Inline dropdown multi-select (no absolute positioning — expands in-flow to avoid z-index issues inside modals)
@@ -204,6 +206,7 @@ export default function QuestionsClient({
       imageUrl: q.imageUrl ?? "",
       explanation: q.explanation ?? "",
       category: categoryOf(q),
+      similarGroup: q.similarGroup ?? "",
     });
     setFormTeacherId(q.teacherId ?? "");
     setError("");
@@ -257,6 +260,7 @@ export default function QuestionsClient({
       imageUrl: form.imageUrl || null,
       explanation: form.explanation || null,
       category: form.category.trim() || "ISTQB",
+      similarGroup: form.similarGroup.trim() || null,
       lectureId: editQ ? (initialQuestions.find((q) => q.id === editQ.id) as unknown as { lectureId?: number })?.lectureId ?? 1 : 1,
       difficulty: "medium" as const,
       ...(isAdmin ? { teacherId: formTeacherId || null } : {}),
@@ -521,7 +525,7 @@ export default function QuestionsClient({
               <div className="absolute left-0 top-full mt-1 z-20 w-64 bg-white border border-gray-200 rounded-xl shadow-xl p-3">
                 <p className="text-xs font-semibold text-gray-600 mb-2">Kateqoriya seçin və ya yazın:</p>
                 <input list="question-categories" value={bulkCategory} onChange={(e) => setBulkCategory(e.target.value)}
-                  placeholder="məs. Java QA Automation" maxLength={60}
+                  placeholder="məs. Automation" maxLength={60}
                   className="w-full border border-gray-300 rounded-lg px-2 py-2 text-sm mb-3" />
                 <div className="flex gap-2">
                   <button onClick={saveBulkCategory} disabled={bulkCategorySaving || !bulkCategory.trim()}
@@ -569,7 +573,10 @@ export default function QuestionsClient({
                   </td>
                   <td className="px-3 py-3 text-gray-400">{q.id}</td>
                   <td className="px-3 py-3 text-gray-900 max-w-xs truncate">{q.text}</td>
-                  <td className="px-3 py-3 text-xs text-gray-600 whitespace-nowrap">{categoryOf(q)}</td>
+                  <td className="px-3 py-3 text-xs text-gray-600 whitespace-nowrap">
+                    {categoryOf(q)}
+                    {q.similarGroup && <div className="text-[11px] text-gray-400" title="Oxşar qrup">≈ {q.similarGroup}</div>}
+                  </td>
                   <td className="px-3 py-3">
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${q.type === "single" ? "bg-blue-50 text-blue-700" : "bg-purple-50 text-purple-700"}`}>
                       {q.type === "single" ? "Tək" : "Çoxlu"}
@@ -654,6 +661,15 @@ export default function QuestionsClient({
               </div>
 
               <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Oxşar qrup <span className="text-gray-400 font-normal">(eyni qrupdakı suallardan tələbəyə yalnız biri düşür — istəyə görə)</span>
+                </label>
+                <input value={form.similarGroup} maxLength={80} placeholder="məs. L2 · String müqayisəsi"
+                  onChange={(e) => setForm({ ...form, similarGroup: e.target.value })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+              </div>
+
+              <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Sual mətni</label>
                 <textarea value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} rows={3}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none" />
@@ -664,7 +680,7 @@ export default function QuestionsClient({
                   İzahat <span className="text-gray-400 font-normal">(imtahan bitdikdən sonra tələbəyə göstərilir — istəyə görə)</span>
                 </label>
                 <textarea value={form.explanation} onChange={(e) => setForm({ ...form, explanation: e.target.value })} rows={2}
-                  placeholder="Niyə bu cavab düzgündür?..."
+                  placeholder="Qısa izah: niyə bu cavab düzgündür? (Mühazirə N)"
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none" />
               </div>
 

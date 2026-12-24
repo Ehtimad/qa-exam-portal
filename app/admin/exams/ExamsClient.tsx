@@ -15,13 +15,14 @@ interface Exam {
   isActive: boolean;
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
-  questionCount: number;
+  questionCount: number;      // questions attached
+  drawCount?: number | null;  // questions each student gets; null = all
   kind?: string;
   createdAt: Date | string;
 }
 
 const EMPTY_FORM = {
-  title: "", groupId: "", timeLimitMinutes: "" as string | number, isActive: false,
+  title: "", groupId: "", timeLimitMinutes: "" as string | number, drawCount: "" as string | number, isActive: false,
   shuffleQuestions: true, shuffleOptions: true,
 };
 
@@ -41,6 +42,7 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
       title: e.title,
       groupId: e.groupId ?? "",
       timeLimitMinutes: e.timeLimitMinutes ?? "",
+      drawCount: e.drawCount ?? "",
       isActive: e.isActive,
       shuffleQuestions: e.shuffleQuestions,
       shuffleOptions: e.shuffleOptions,
@@ -60,10 +62,12 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
     setSaving(true);
     setError("");
     // New exams are always classic; an empty one can be turned into a graded exam on its questions page.
+    const { drawCount, ...rest } = form;
     const payload = {
-      ...form,
+      ...rest,
       groupId: form.groupId || null,
       timeLimitMinutes: form.timeLimitMinutes ? parseInt(String(form.timeLimitMinutes)) : null,
+      ...(editExam?.kind === "graded" ? {} : { questionCount: drawCount ? parseInt(String(drawCount)) : null }),
     };
 
     const url = editExam ? `/api/admin/exams/${editExam.id}` : "/api/admin/exams";
@@ -138,7 +142,9 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
                     <td className="px-3 py-3 text-gray-500">
                       {e.timeLimitMinutes ? `${e.timeLimitMinutes} dəq` : "Limitsiz"}
                     </td>
-                    <td className="px-3 py-3 text-gray-500">{e.questionCount} sual</td>
+                    <td className="px-3 py-3 text-gray-500">
+                      {e.drawCount && e.kind !== "graded" ? `${Math.min(e.drawCount, e.questionCount)} / ${e.questionCount} sual` : `${e.questionCount} sual`}
+                    </td>
                     <td className="px-3 py-3">
                       <button onClick={() => toggleActive(e)} disabled={togglingId === e.id}
                         className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors ${
@@ -198,6 +204,15 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
                   onChange={(e) => setForm({ ...form, timeLimitMinutes: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
               </div>
+              {editExam?.kind !== "graded" && <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Hər tələbəyə düşən sual sayı (boş = hamısı)</label>
+                <input type="number" min={1} value={form.drawCount}
+                  onChange={(e) => setForm({ ...form, drawCount: e.target.value })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                <p className="text-xs text-gray-500 mt-1">
+                  Hər oxşar qrupdan bir sual seçilir, iki oxşar sual eyni tələbəyə düşmür. Bal həmişə 100 üzərindən hesablanır.
+                </p>
+              </div>}
               <div className="flex items-center gap-4">
                 <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
                   <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })}

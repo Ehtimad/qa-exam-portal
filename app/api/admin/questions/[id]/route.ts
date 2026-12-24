@@ -24,6 +24,7 @@ const updateSchema = z.object({
   explanation: z.string().optional().nullable(),
   teacherId: z.string().nullable().optional(),
   category: z.string().trim().min(1).max(60).optional(),
+  similarGroup: z.string().trim().max(80).nullable().optional(),
 });
 
 async function getQAndCheckOwnership(id: number, session: { user: { id: string; role: string } }) {
@@ -59,7 +60,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const parsed = updateSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Məlumatlar düzgün deyil" }, { status: 400 });
 
-  const { lectureId, text, type, options, correctAnswers, difficulty, points, imageUrl, explanation, teacherId, category } = parsed.data;
+  const { lectureId, text, type, options, correctAnswers, difficulty, points, imageUrl, explanation, teacherId, category, similarGroup } = parsed.data;
 
   const isAdmin = session.user.role !== "teacher";
   const updateValues: Record<string, unknown> = {
@@ -71,6 +72,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     explanation: explanation ?? null,
   };
   if (category) updateValues.category = category;
+  if (similarGroup !== undefined) updateValues.similarGroup = similarGroup || null;
   if (isAdmin && teacherId !== undefined) updateValues.teacherId = teacherId ?? null;
 
   const [updated] = await db.update(questions).set(updateValues).where(eq(questions.id, parseInt(id))).returning();

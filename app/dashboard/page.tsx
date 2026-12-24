@@ -1,7 +1,9 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { examAttempts, examSessions, exams, examQuestions, questions, users, questionGroups } from "@/lib/schema";
-import { eq, desc, and, or, isNull, inArray, sum } from "drizzle-orm";
+import { examAttempts, examSessions, examQuestions, questions, users } from "@/lib/schema";
+import { eq, desc, and, isNull } from "drizzle-orm";
+import { findActiveClassicExam } from "@/lib/exam-start";
+import { countGroups, EXAM_MAX_SCORE } from "@/lib/exam-pick";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { signOut } from "@/lib/auth";
@@ -10,44 +12,18 @@ import AdsBanner from "@/components/AdsBanner";
 import NotificationBell from "@/components/NotificationBell";
 import NavBadges from "@/components/NavBadges";
 
-async function getDynamicMaxScore(groupId: string | null | undefined): Promise<number> {
+async function getActiveExamInfo(groupId: string | null) {
   try {
-    const activeExams = await db
-      .select({ id: exams.id, groupId: exams.groupId })
-      .from(exams)
-      .where(and(
-        eq(exams.isActive, true),
-        eq(exams.kind, "classic"),
-        or(
-          groupId ? eq(exams.groupId, groupId) : isNull(exams.groupId),
-          isNull(exams.groupId)
-        )
-      ));
-
-    const exam = activeExams.find((e) => e.groupId === groupId) ?? activeExams.find((e) => !e.groupId) ?? null;
-
-    let questionIds: number[] = [];
-
-    if (exam) {
-      const rows = await db.select({ questionId: examQuestions.questionId })
-        .from(examQuestions).where(eq(examQuestions.examId, exam.id));
-      questionIds = rows.map((r) => r.questionId);
-    } else if (groupId) {
-      const rows = await db.select({ questionId: questionGroups.questionId })
-        .from(questionGroups).where(eq(questionGroups.groupId, groupId));
-      questionIds = rows.map((r) => r.questionId);
-    }
-
-    if (questionIds.length === 0) {
-      const [res] = await db.select({ total: sum(questions.points) }).from(questions);
-      return Number(res?.total ?? 500);
-    }
-
-    const [res] = await db.select({ total: sum(questions.points) })
-      .from(questions).where(inArray(questions.id, questionIds));
-    return Number(res?.total ?? 500);
+    const exam = await findActiveClassicExam(groupId);
+    if (!exam) return null;
+    const rows = await db.select({ id: questions.id, similarGroup: questions.similarGroup })
+      .from(examQuestions)
+      .innerJoin(questions, eq(examQuestions.questionId, questions.id))
+      .where(and(eq(examQuestions.examId, exam.id), isNull(questions.deletedAt)));
+    const count = exam.questionCount ? Math.min(exam.questionCount, countGroups(rows)) : rows.length;
+    return { title: exam.title, questionCount: count, timeLimitMinutes: exam.timeLimitMinutes };
   } catch {
-    return 500;
+    return null;
   }
 }
 
@@ -71,10 +47,11 @@ export default async function DashboardPage() {
     .where(and(eq(examSessions.userId, session.user.id), eq(examSessions.status, "in_progress")))
     .limit(1);
 
-  const dynamicMax = await getDynamicMaxScore(groupId);
+  const examInfo = await getActiveExamInfo(groupId);
 
   const hasAttempt = attempts.length > 0;
-  const bestScore = hasAttempt ? Math.max(...attempts.map((a) => a.score)) : 0;
+  // percentages: older attempts are out of 500 or the raw total, newer ones out of 100
+  const bestPct = hasAttempt ? Math.max(...attempts.map((a) => Math.round((a.score / a.maxScore) * 100))) : 0;
   const hasActiveSession = !!activeSession;
 
   return (
@@ -120,11 +97,11 @@ export default async function DashboardPage() {
             <div className="text-gray-500 text-sm mt-1">İmtahan cəhdi</div>
           </div>
           <div className="card text-center">
-            <div className="text-3xl font-bold text-green-600">{bestScore}</div>
-            <div className="text-gray-500 text-sm mt-1">Ən yüksək bal</div>
+            <div className="text-3xl font-bold text-green-600">{hasAttempt ? `${bestPct}%` : "–"}</div>
+            <div className="text-gray-500 text-sm mt-1">Ən yüksək nəticə</div>
           </div>
           <div className="card text-center">
-            <div className="text-3xl font-bold text-purple-600">{dynamicMax}</div>
+            <div className="text-3xl font-bold text-purple-600">{EXAM_MAX_SCORE}</div>
             <div className="text-gray-500 text-sm mt-1">Maksimum bal</div>
           </div>
         </div>
@@ -132,9 +109,11 @@ export default async function DashboardPage() {
         <div className="card mb-8">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-semibold text-gray-900">İmtahan</h2>
+              <h2 className="text-lg font-semibold text-gray-900">{examInfo?.title ?? "İmtahan"}</h2>
               <p className="text-gray-500 text-sm mt-1">
-                Maksimum {dynamicMax} bal
+                {examInfo ? `${examInfo.questionCount} sual · ` : ""}
+                {examInfo?.timeLimitMinutes ? `${examInfo.timeLimitMinutes} dəq · ` : ""}
+                Maksimum {EXAM_MAX_SCORE} bal
               </p>
             </div>
             {hasAttempt ? (

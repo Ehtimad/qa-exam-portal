@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { questions } from "@/lib/schema";
-import { inArray } from "drizzle-orm";
+import { loadAttemptQuestions, scoreRows } from "@/lib/attempt-view";
 import { getAttemptForPdf } from "@/lib/attempt-access";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -18,15 +16,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { attempt, studentName } = found;
 
   const questionOrder: number[] = attempt.questionOrder ? JSON.parse(attempt.questionOrder) : [];
-  const optionOrders: Record<string, number[]> = attempt.optionOrders ? JSON.parse(attempt.optionOrders) : {};
-  const userAnswers: Record<string, number[]> = JSON.parse(attempt.answers);
-
-  const dbQs = questionOrder.length > 0
-    ? await db.select({ id: questions.id, text: questions.text, options: questions.options, correctAnswers: questions.correctAnswers, points: questions.points })
-        .from(questions).where(inArray(questions.id, questionOrder))
-    : [];
-
-  const qMap = new Map(dbQs.map((q) => [q.id, q]));
+  const { rows: qRows, optionOrders } = await loadAttemptQuestions(attempt);
+  const scored = scoreRows(qRows, optionOrders, JSON.parse(attempt.answers), attempt.maxScore);
   const pct = Math.round((attempt.score / attempt.maxScore) * 100);
   const passed = pct >= 70;
   const dur = attempt.duration ? `${Math.floor(attempt.duration / 60)} dəq ${attempt.duration % 60} san` : "–";
@@ -73,25 +64,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     y += 4;
     const rows: (string | number)[][] = [];
     let displayIdx = 1;
-    for (const qId of questionOrder) {
-      const q = qMap.get(qId);
-      if (!q) continue;
-      const correct: number[] = JSON.parse(q.correctAnswers);
-      const optionOrder = optionOrders[String(qId)] ?? Array.from({ length: 10 }, (_, i) => i);
-      const displayAnswers = userAnswers[String(qId)] ?? [];
-      const originalAnswers = displayAnswers.map((di) => optionOrder[di] ?? di);
-      const options = JSON.parse(q.options) as string[];
-      const isCorrect =
-        originalAnswers.length === correct.length &&
-        [...originalAnswers].sort().every((v, i) => v === [...correct].sort()[i]);
-
+    for (const { q, given, earned, status } of scored) {
       rows.push([
         displayIdx++,
         q.text.length > 60 ? q.text.slice(0, 57) + "..." : q.text,
-        originalAnswers.map((i) => options[i] ?? "–").join(", ") || "Cavab yoxdur",
-        correct.map((i) => options[i] ?? "–").join(", "),
-        isCorrect ? `+${q.points}` : "0",
-        isCorrect ? "✓" : "✗",
+        given.map((i) => q.options[i] ?? "–").join(", ") || "Cavab yoxdur",
+        q.correctAnswers.map((i) => q.options[i] ?? "–").join(", "),
+        earned > 0 ? `+${earned}` : "0",
+        status === "correct" ? "✓" : status === "partial" ? "~" : "✗",
       ]);
     }
 

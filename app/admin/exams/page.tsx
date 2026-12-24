@@ -15,6 +15,7 @@ export default async function AdminExamsPage() {
     title: exams.title,
     groupId: exams.groupId,
     timeLimitMinutes: exams.timeLimitMinutes,
+    drawCount: exams.questionCount,
     isActive: exams.isActive,
     shuffleQuestions: exams.shuffleQuestions,
     shuffleOptions: exams.shuffleOptions,

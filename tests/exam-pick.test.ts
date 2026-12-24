@@ -1,0 +1,37 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { pickQuestions, countGroups, scaledPoints } from "../lib/exam-pick";
+
+const pool = [
+  { id: 1, similarGroup: "A" }, { id: 2, similarGroup: "A" }, { id: 3, similarGroup: "a " },
+  { id: 4, similarGroup: "B" }, { id: 5, similarGroup: "B" },
+  { id: 6, similarGroup: null }, { id: 7, similarGroup: "" },
+];
+
+test("countGroups treats each ungrouped question as its own group", () => {
+  assert.equal(countGroups(pool), 4); // A, B, 6, 7
+});
+
+test("no count gives every question", () => {
+  assert.deepEqual(pickQuestions(pool, null, false), [1, 2, 3, 4, 5, 6, 7]);
+});
+
+test("never two questions of the same group, one from every group when count = groups", () => {
+  for (let run = 0; run < 200; run++) {
+    const ids = pickQuestions(pool, 4, true);
+    assert.equal(ids.length, 4);
+    const groups = ids.map((id) => pool.find((q) => q.id === id)!.similarGroup?.trim().toLowerCase() || `q${id}`);
+    assert.equal(new Set(groups).size, 4);
+  }
+});
+
+test("count above the group number is capped", () => {
+  assert.equal(pickQuestions(pool, 30, true).length, 4);
+});
+
+test("scaled points add up to 100", () => {
+  const pts = [3, 5, 3, 5, 3];
+  const raw = pts.reduce((a, b) => a + b, 0);
+  const sum = pts.reduce((a, p) => a + scaledPoints(p, raw), 0);
+  assert.ok(Math.abs(sum - 100) < 0.05);
+});

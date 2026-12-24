@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { examAttempts, users } from "@/lib/schema";
 import { eq } from "drizzle-orm";
 import { redirect, notFound } from "next/navigation";
-import { questions } from "@/lib/questions";
+import AttemptBreakdown from "@/components/AttemptBreakdown";
 import { ResetAttemptButton } from "../ResetButton";
 
 export default async function AdminResultDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -16,6 +16,8 @@ export default async function AdminResultDetailPage({ params }: { params: Promis
     .select({
       id: examAttempts.id,
       answers: examAttempts.answers,
+      questionOrder: examAttempts.questionOrder,
+      optionOrders: examAttempts.optionOrders,
       score: examAttempts.score,
       maxScore: examAttempts.maxScore,
       correctAnswers: examAttempts.correctAnswers,
@@ -33,7 +35,6 @@ export default async function AdminResultDetailPage({ params }: { params: Promis
 
   if (!attempt) notFound();
 
-  const userAnswers: Record<string, number[]> = JSON.parse(attempt.answers);
   const pct = Math.round((attempt.score / attempt.maxScore) * 100);
   const passed = pct >= 70;
   const dur = attempt.duration
@@ -63,7 +64,7 @@ export default async function AdminResultDetailPage({ params }: { params: Promis
                 <div className={`text-sm font-medium ${pct >= 70 ? "text-green-600" : pct >= 50 ? "text-amber-600" : "text-red-600"}`}>
                   {pct}% — {passed ? "Keçdi" : "Kəsildi"}
                 </div>
-                <div className="text-xs text-gray-500">{attempt.correctAnswers}/100 düzgün</div>
+                <div className="text-xs text-gray-500">{attempt.correctAnswers}/{attempt.totalQuestions} düzgün</div>
               </div>
               <div className="flex flex-wrap gap-2">
                 <a href={`/api/user/result/${attempt.id}`} download
@@ -83,57 +84,7 @@ export default async function AdminResultDetailPage({ params }: { params: Promis
         </div>
 
         {/* Per-question breakdown */}
-        <div className="space-y-4">
-          {questions.map((q, idx) => {
-            const given = (userAnswers[String(q.id)] ?? []).slice().sort((a, b) => a - b);
-            const expected = q.correctAnswers.slice().sort((a, b) => a - b);
-            const isCorrect =
-              given.length === expected.length && given.every((v, i) => v === expected[i]);
-
-            return (
-              <div key={q.id} className={`card border-l-4 ${isCorrect ? "border-l-green-500" : "border-l-red-400"}`}>
-                <div className="flex items-start justify-between gap-4 mb-3">
-                  <div className="flex items-start gap-2">
-                    <span className="text-sm font-medium text-gray-400 min-w-[2rem]">{idx + 1}.</span>
-                    <p className="text-sm font-medium text-gray-900">{q.text}</p>
-                  </div>
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${
-                    isCorrect ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"
-                  }`}>
-                    {isCorrect ? `+${q.points} bal` : "0 bal"}
-                  </span>
-                </div>
-
-                <div className="space-y-1.5 ml-8">
-                  {q.options.map((option, oi) => {
-                    const userPicked = given.includes(oi);
-                    const isRight = expected.includes(oi);
-
-                    let cls = "text-gray-600 bg-gray-50 border-gray-200";
-                    let label = "";
-                    if (isRight && userPicked) {
-                      cls = "text-green-800 bg-green-50 border-green-300";
-                      label = "✓ Düzgün";
-                    } else if (isRight && !userPicked) {
-                      cls = "text-green-700 bg-green-50 border-green-200";
-                      label = "✓ Düzgün cavab";
-                    } else if (!isRight && userPicked) {
-                      cls = "text-red-700 bg-red-50 border-red-300";
-                      label = "✗ Seçdi";
-                    }
-
-                    return (
-                      <div key={oi} className={`flex items-center justify-between px-3 py-2 rounded-lg border text-sm ${cls}`}>
-                        <span>{option}</span>
-                        {label && <span className="text-xs font-medium ml-2 flex-shrink-0">{label}</span>}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <AttemptBreakdown attempt={attempt} viewer="staff" />
       </div>
   );
 }

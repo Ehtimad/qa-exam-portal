@@ -2,17 +2,10 @@ import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import ExamClient from "./ExamClient";
 import { db } from "@/lib/db";
-import { examAttempts, examSessions, exams, examQuestions, questions, users, questionGroups } from "@/lib/schema";
-import { and, eq, or, isNull, inArray } from "drizzle-orm";
-
-function shuffle<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
+import { examAttempts, examSessions, exams, questions } from "@/lib/schema";
+import { and, eq, inArray } from "drizzle-orm";
+import { buildClassicSession } from "@/lib/exam-start";
+import { scaledPoints } from "@/lib/exam-pick";
 
 export default async function ExamPage() {
   const session = await auth();
@@ -37,70 +30,17 @@ export default async function ExamPage() {
     .then((rows) => rows[0] ?? null);
 
   let timeLimitMinutes: number | null = null;
+  let examTitle: string | null = null;
 
   if (!examSession) {
-    // Find active exam for user's group
     const groupId = session.user.groupId ?? null;
-
-    const activeExams = await db
-      .select()
-      .from(exams)
-      .where(and(
-        eq(exams.isActive, true),
-        eq(exams.kind, "classic"), // graded exams use /exams/[id] with per-student access
-        or(eq(exams.groupId, groupId ?? "___no_match___"), isNull(exams.groupId))
-      ));
-
-    const exam = activeExams.find((e) => e.groupId === groupId) ?? activeExams.find((e) => !e.groupId) ?? null;
-
-    let questionIds: number[] = [];
-    let examId: string | null = null;
-    let shuffleQs = true;
-    let shuffleOpts = true;
-
-    if (exam) {
-      examId = exam.id;
-      shuffleQs = exam.shuffleQuestions;
-      shuffleOpts = exam.shuffleOptions;
-      timeLimitMinutes = exam.timeLimitMinutes;
-
-      const eqRows = await db
-        .select({ questionId: examQuestions.questionId })
-        .from(examQuestions)
-        .where(eq(examQuestions.examId, exam.id));
-      questionIds = eqRows.map((r) => r.questionId);
-    } else if (groupId) {
-      // No active exam — try question_groups M2M for user's group
-      const qgRows = await db
-        .select({ questionId: questionGroups.questionId })
-        .from(questionGroups)
-        .where(eq(questionGroups.groupId, groupId));
-      questionIds = qgRows.map((r) => r.questionId);
-    }
-
-    if (questionIds.length === 0) {
-      // Final fallback: all questions
-      const all = await db.select({ id: questions.id }).from(questions);
-      questionIds = all.map((q) => q.id);
-    }
-
-    if (questionIds.length === 0) {
+    const built = await buildClassicSession(groupId);
+    if (built.questionOrder.length === 0) {
       redirect("/dashboard?error=no_exam");
     }
-
-    const questionOrder = shuffleQs ? shuffle(questionIds) : [...questionIds];
-
-    const questionData = await db
-      .select({ id: questions.id, options: questions.options })
-      .from(questions)
-      .where(inArray(questions.id, questionIds));
-
-    const optionOrders: Record<string, number[]> = {};
-    for (const q of questionData) {
-      const opts = JSON.parse(q.options) as string[];
-      const indices = Array.from({ length: opts.length }, (_, i) => i);
-      optionOrders[String(q.id)] = shuffleOpts ? shuffle(indices) : indices;
-    }
+    const { examId, questionOrder, optionOrders } = built;
+    timeLimitMinutes = built.exam?.timeLimitMinutes ?? null;
+    examTitle = built.exam?.title ?? null;
 
     const [newSession] = await db.insert(examSessions).values({
       id: crypto.randomUUID(),
@@ -117,8 +57,9 @@ export default async function ExamPage() {
   } else {
     // Load time limit from exam
     if (examSession.examId) {
-      const [exam] = await db.select({ timeLimitMinutes: exams.timeLimitMinutes }).from(exams).where(eq(exams.id, examSession.examId)).limit(1);
+      const [exam] = await db.select({ timeLimitMinutes: exams.timeLimitMinutes, title: exams.title }).from(exams).where(eq(exams.id, examSession.examId)).limit(1);
       timeLimitMinutes = exam?.timeLimitMinutes ?? null;
+      examTitle = exam?.title ?? null;
     }
   }
 
@@ -132,8 +73,11 @@ export default async function ExamPage() {
     .from(questions)
     .where(inArray(questions.id, questionOrder));
 
+  // shown on the 100 scale: each question's share of this student's 100 points
+  const rawMax = dbQs.reduce((sum, q) => sum + q.points, 0);
   const parsedQuestions = dbQs.map((q) => ({
     ...q,
+    points: scaledPoints(q.points, rawMax),
     options: JSON.parse(q.options) as string[],
   }));
 
@@ -150,6 +94,7 @@ export default async function ExamPage() {
       }}
       questions={parsedQuestions}
       timeLimitMinutes={timeLimitMinutes}
+      examTitle={examTitle}
     />
   );
 }

@@ -25,9 +25,10 @@ interface Props {
   session: SessionData;
   questions: DBQuestion[];
   timeLimitMinutes: number | null;
+  examTitle?: string | null;
 }
 
-export default function ExamClient({ session, questions, timeLimitMinutes }: Props) {
+export default function ExamClient({ session, questions, timeLimitMinutes, examTitle }: Props) {
   const router = useRouter();
   const startTime = useRef(Date.now());
   const tabSwitches = useRef(session.tabSwitches);
@@ -191,7 +192,7 @@ export default function ExamClient({ session, questions, timeLimitMinutes }: Pro
 
       <header className="bg-white border-b border-gray-200 px-4 py-3 sticky top-0 z-10">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="font-semibold text-gray-900">QA İmtahan</div>
+          <div className="font-semibold text-gray-900">{examTitle || "QA İmtahan"}</div>
           <div className="flex items-center gap-4 text-sm">
             <span className="text-gray-500">{answeredCount}/{orderedQuestions.length} cavablandı</span>
             {timeLimitMinutes && (

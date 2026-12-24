@@ -16,6 +16,7 @@ const updateSchema = z.object({
   title: z.string().min(2).max(200).optional(),
   groupId: z.string().nullable().optional(),
   timeLimitMinutes: z.number().int().min(1).nullable().optional(),
+  questionCount: z.number().int().min(1).max(500).nullable().optional(),
   isActive: z.boolean().optional(),
   shuffleQuestions: z.boolean().optional(),
   shuffleOptions: z.boolean().optional(),

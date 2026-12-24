@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { questions, examQuestions, exams, users } from "@/lib/schema";
-import { eq } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { canUploadQuestions } from "@/lib/rbac";
 
@@ -14,7 +14,10 @@ async function requireAdmin() {
 // Supported CSV formats:
 //
 // NEW (current template):
-//   id, text, type, option_1..option_6, correct_answers, points, explanation?, exam_ids?, teacher?, category?
+//   id, text, type, option_1..option_6, correct_answers, points, explanation?, exam_ids?, teacher?, category?, similar_group?
+//
+// A row with an empty id whose text matches a live question updates that question
+// instead of adding a copy, so a corrected file can be imported again.
 //
 // OLD (backwards-compat):
 //   id, lecture_id, text, type, option_1..option_6, correct_answers, difficulty, points, explanation?, exam_id?
@@ -44,6 +47,8 @@ export async function POST(req: NextRequest) {
   const dataLines = isHeader ? lines.slice(1) : lines;
 
   const allIds = await db.select({ id: questions.id }).from(questions);
+  const liveRows = await db.select({ id: questions.id, text: questions.text }).from(questions).where(isNull(questions.deletedAt));
+  const idByText = new Map(liveRows.map((q) => [normText(q.text), q.id]));
   let nextId = allIds.length > 0 ? Math.max(...allIds.map((q) => q.id)) + 1 : 1;
 
   // Pre-fetch valid exam IDs to prevent FK violations on exam_questions inserts
@@ -99,7 +104,7 @@ export async function POST(req: NextRequest) {
         const result = await upsertQuestion({
           idStr, text, type, options, correctRaw, points: parseInt(pointsStr),
           explanation, examIds, lineNum, allIds, nextId, validExamIds,
-          teacherRaw, teacherByEmail, teacherById, categoryRaw,
+          teacherRaw, teacherByEmail, teacherById, categoryRaw, idByText,
         });
         if (result.error) { errors.push(result.error); continue; }
         if (result.warning) { errors.push(result.warning); }
@@ -118,11 +123,12 @@ export async function POST(req: NextRequest) {
         const examIds = examIdsRaw ? examIdsRaw.split(";").map((s) => s.trim()).filter(Boolean) : [];
         const teacherRaw = rest[10]?.trim() ?? "";
         const categoryRaw = rest[11]?.trim() ?? "";
+        const similarGroupRaw = rest[12];
 
         const result = await upsertQuestion({
           idStr, text, type, options, correctRaw, points: parseInt(pointsStr),
           explanation, examIds, lineNum, allIds, nextId, validExamIds,
-          teacherRaw, teacherByEmail, teacherById, categoryRaw,
+          teacherRaw, teacherByEmail, teacherById, categoryRaw, similarGroupRaw, idByText,
         });
         if (result.error) { errors.push(result.error); continue; }
         if (result.warning) { errors.push(result.warning); }
@@ -148,8 +154,10 @@ async function upsertQuestion(p: {
   teacherByEmail?: Map<string, string>;
   teacherById?: Set<string>;
   categoryRaw?: string;
+  similarGroupRaw?: string;   // undefined = column absent, keep the stored value
+  idByText?: Map<string, number>;
 }): Promise<{ error?: string; warning?: string; wasNew?: boolean; id?: number }> {
-  const { idStr, text, type, options, correctRaw, points, explanation, examIds, lineNum, allIds, nextId, validExamIds, teacherRaw = "", teacherByEmail, teacherById, categoryRaw = "" } = p;
+  const { idStr, text, type, options, correctRaw, points, explanation, examIds, lineNum, allIds, nextId, validExamIds, teacherRaw = "", teacherByEmail, teacherById, categoryRaw = "", similarGroupRaw, idByText } = p;
 
   if (!text.trim()) return { error: `Sətir ${lineNum}: sual mətni boşdur` };
   if (!["single", "multiple"].includes(type)) return { error: `Sətir ${lineNum}: type "single" və ya "multiple" olmalıdır` };
@@ -163,7 +171,8 @@ async function upsertQuestion(p: {
 
   if (correctAnswers.length === 0) return { error: `Sətir ${lineNum}: düzgün cavab göstərilməyib` };
 
-  const id = idStr.trim() ? parseInt(idStr) : nextId;
+  const matchedId = idStr.trim() ? undefined : idByText?.get(normText(text));
+  const id = idStr.trim() ? parseInt(idStr) : (matchedId ?? nextId);
   if (isNaN(id) || id < 1) return { error: `Sətir ${lineNum}: id yanlışdır` };
 
   // Resolve teacher_id from teacher_email or direct teacher_id
@@ -192,9 +201,11 @@ async function upsertQuestion(p: {
     ...(teacherRaw ? { teacherId } : {}),
     // empty category column: new rows get the default (ISTQB), existing rows keep theirs
     ...(categoryRaw ? { category: categoryRaw.slice(0, 60) } : {}),
+    ...(similarGroupRaw !== undefined ? { similarGroup: similarGroupRaw.trim().slice(0, 80) || null } : {}),
   };
 
   const wasExisting = allIds.some((r) => r.id === id);
+  if (!wasExisting) idByText?.set(normText(text), id);
   await db.insert(questions).values({ id, ...values })
     .onConflictDoUpdate({ target: questions.id, set: values });
 
@@ -214,6 +225,10 @@ async function upsertQuestion(p: {
     : undefined;
 
   return { wasNew: !wasExisting, id, warning };
+}
+
+function normText(t: string): string {
+  return t.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 function parseCsvLine(line: string): string[] {

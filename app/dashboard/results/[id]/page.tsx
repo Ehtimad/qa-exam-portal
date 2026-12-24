@@ -1,7 +1,8 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { examAttempts, questions } from "@/lib/schema";
-import { eq, and, inArray } from "drizzle-orm";
+import { examAttempts, exams } from "@/lib/schema";
+import { eq, and } from "drizzle-orm";
+import AttemptBreakdown from "@/components/AttemptBreakdown";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 
@@ -19,9 +20,9 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
 
   if (!attempt) notFound();
 
-  const userAnswers: Record<string, number[]> = JSON.parse(attempt.answers);
-  const questionOrder: number[] = attempt.questionOrder ? JSON.parse(attempt.questionOrder) : [];
-  const optionOrders: Record<string, number[]> = attempt.optionOrders ? JSON.parse(attempt.optionOrders) : {};
+  const [exam] = attempt.examId
+    ? await db.select({ title: exams.title }).from(exams).where(eq(exams.id, attempt.examId)).limit(1)
+    : [];
 
   const pct = Math.round((attempt.score / attempt.maxScore) * 100);
   const passed = pct >= 70;
@@ -30,25 +31,12 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
     ? `${Math.floor(attempt.duration / 60)} dəq ${attempt.duration % 60} san`
     : "–";
 
-  // Load DB questions (with explanation)
-  const displayOrder = questionOrder.length > 0 ? questionOrder : [];
-  const dbQs = displayOrder.length > 0
-    ? await db.select({ id: questions.id, text: questions.text, options: questions.options, correctAnswers: questions.correctAnswers, points: questions.points, explanation: questions.explanation })
-        .from(questions).where(inArray(questions.id, displayOrder))
-    : [];
-
-  const qMap = new Map(dbQs.map((q) => [q.id, q]));
-
-  const orderedQs = displayOrder.length > 0
-    ? displayOrder.map((qid) => qMap.get(qid)).filter(Boolean)
-    : dbQs;
-
   return (
     <div className="min-h-screen bg-gray-50">
       <nav className="bg-white border-b border-gray-200 px-4 py-3">
         <div className="max-w-4xl mx-auto flex items-center gap-6">
           <Link href="/dashboard" className="text-sm text-gray-600 hover:text-gray-900">← Kabinet</Link>
-          <span className="font-semibold text-gray-900">İmtahan Nəticəsi</span>
+          <span className="font-semibold text-gray-900">{exam?.title ?? "İmtahan"} — nəticə</span>
         </div>
       </nav>
 
@@ -104,72 +92,7 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
         </div>
 
         {/* Per-question breakdown */}
-        <div className="space-y-4">
-          {orderedQs.map((q, idx) => {
-            if (!q) return null;
-            const correctAnswers: number[] = JSON.parse(q.correctAnswers);
-            const optionOrder = optionOrders[String(q.id)] ?? Array.from({ length: 10 }, (_, i) => i);
-            const displayGiven = userAnswers[String(q.id)] ?? [];
-            const originalGiven = displayGiven.map((di) => optionOrder[di] ?? di);
-            const options: string[] = JSON.parse(q.options);
-
-            const isCorrect =
-              originalGiven.length === correctAnswers.length &&
-              [...originalGiven].sort((a, b) => a - b).every((v, i) => v === [...correctAnswers].sort((a, b) => a - b)[i]);
-
-            return (
-              <div key={q.id} className={`card border-l-4 ${isCorrect ? "border-l-green-500" : "border-l-red-400"}`}>
-                <div className="flex items-start justify-between gap-4 mb-3">
-                  <div className="flex items-start gap-2">
-                    <span className="text-sm font-medium text-gray-400 min-w-[2rem]">{idx + 1}.</span>
-                    <p className="text-sm font-medium text-gray-900">{q.text}</p>
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                      isCorrect ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"
-                    }`}>
-                      {isCorrect ? `+${q.points} bal` : "0 bal"}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5 ml-8">
-                  {options.map((option, oi) => {
-                    const userPicked = originalGiven.includes(oi);
-                    const isRight = correctAnswers.includes(oi);
-
-                    let cls = "text-gray-600 bg-gray-50 border-gray-200";
-                    let label = "";
-                    if (isRight && userPicked) {
-                      cls = "text-green-800 bg-green-50 border-green-300";
-                      label = "✓ Düzgün";
-                    } else if (isRight && !userPicked) {
-                      cls = "text-green-700 bg-green-50 border-green-200";
-                      label = "✓ Düzgün cavab";
-                    } else if (!isRight && userPicked) {
-                      cls = "text-red-700 bg-red-50 border-red-300";
-                      label = "✗ Seçdiniz";
-                    }
-
-                    return (
-                      <div key={oi} className={`flex items-center justify-between px-3 py-2 rounded-lg border text-sm ${cls}`}>
-                        <span>{option}</span>
-                        {label && <span className="text-xs font-medium ml-2 flex-shrink-0">{label}</span>}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {!isCorrect && q.explanation && (
-                  <div className="ml-8 mt-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                    <p className="text-xs font-semibold text-amber-700 mb-1">İzahat:</p>
-                    <p className="text-sm text-amber-800">{q.explanation}</p>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+        <AttemptBreakdown attempt={attempt} viewer="student" />
       </div>
     </div>
   );

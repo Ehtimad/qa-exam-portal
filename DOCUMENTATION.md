@@ -1,4 +1,4 @@
-# QA Exam Portal — Tam Sənədləşmə (v17)
+# QA Exam Portal — Tam Sənədləşmə (v18)
 
 > **Canlı:** https://exam-portal-nine-azure.vercel.app  
 > **Repo:** GitHub — Ehtimad/qa-exam-portal  
@@ -7,6 +7,15 @@
 ---
 
 ## Changelog
+
+### v18 (2026-12-24) — 100 ballıq sistem və oxşar sual qrupları
+- Klassik imtahanın nəticəsi həmişə 100 üzərindən hesablanır: tələbəyə düşən sualların balları 100-ə miqyaslanır. Köhnə nəticələr öz şkalasında (məs. /500) qalır.
+- Sualın yeni sahəsi **Oxşar qrup** (`questions.similar_group`): eyni qrupdakı suallardan bir tələbəyə yalnız biri düşür.
+- İmtahanın yeni sahəsi **Hər tələbəyə düşən sual sayı** (`exams.question_count`): hər tələbəyə təsadüfi N oxşar qrupdan bir sual seçilir. Boş = bütün suallar (əvvəlki kimi).
+- "Java QA Automation" kateqoriyası **Automation** adlanır (miqrasiya avtomatik).
+- CSV-də yeni `similar_group` sütunu. id boş, mətn mövcud sualla eynidirsə, sual yenilənir, ikinci nüsxə yaranmır.
+- Tələbə kabineti və imtahan səhifəsi imtahanın öz adını göstərir.
+- Admin nəticə səhifəsi tələbənin həqiqətən gördüyü sualları (bazadan, qarışdırılmış variant sırası ilə) göstərir. Balın bir hissəsi alınan suallar ayrıca görünür.
 
 ### v17 (2026-12-24) — Sual kateqoriyaları və sürətli DB init
 - **Sual kateqoriyası:** `questions.category` (default `ISTQB`). Suallar səhifəsində kateqoriya düymələri (filtr), cədvəldə sütun, formada sahə (siyahıdan seç və ya yeni yaz), toplu «Kateqoriya Dəyiş» (`POST /api/admin/questions/bulk-category`). CSV şablonunda son sütun `category` (boş = yeni sualda ISTQB, mövcud sualda dəyişməz). İmtahanın sual seçimi səhifəsində kateqoriya filtri.

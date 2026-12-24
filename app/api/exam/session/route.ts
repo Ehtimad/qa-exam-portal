@@ -1,18 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { examSessions, examAttempts, exams, examQuestions, questions, users } from "@/lib/schema";
-import { eq, and, or, isNull } from "drizzle-orm";
+import { examSessions, examAttempts } from "@/lib/schema";
+import { eq, and } from "drizzle-orm";
+import { buildClassicSession } from "@/lib/exam-start";
 import { logActivity } from "@/lib/activity";
-
-function shuffle<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 
 export async function GET() {
   const session = await auth();
@@ -58,61 +50,11 @@ export async function POST(_req: NextRequest) {
     .set({ status: "abandoned" })
     .where(and(eq(examSessions.userId, userId), eq(examSessions.status, "in_progress")));
 
-  // Find active exam for user's group (or global exam)
   const groupId = session.user.groupId ?? null;
+  const { examId, questionOrder, optionOrders } = await buildClassicSession(groupId);
 
-  const activeExams = await db
-    .select()
-    .from(exams)
-    .where(and(
-      eq(exams.isActive, true),
-      eq(exams.kind, "classic"), // graded exams use /exams/[id] with per-student access
-      or(eq(exams.groupId, groupId ?? ""), isNull(exams.groupId))
-    ));
-
-  // Prefer group-specific exam, fall back to global
-  const exam = activeExams.find((e) => e.groupId === groupId) ?? activeExams.find((e) => !e.groupId) ?? null;
-
-  let questionIds: number[] = [];
-  let examId: string | null = null;
-  let shuffleOpts = true;
-  let shuffleQs = true;
-
-  if (exam) {
-    examId = exam.id;
-    shuffleQs = exam.shuffleQuestions;
-    shuffleOpts = exam.shuffleOptions;
-
-    const eqRows = await db
-      .select({ questionId: examQuestions.questionId })
-      .from(examQuestions)
-      .where(eq(examQuestions.examId, exam.id));
-
-    questionIds = eqRows.map((r) => r.questionId);
-  } else {
-    // Fallback: all questions from DB
-    const all = await db.select({ id: questions.id }).from(questions);
-    questionIds = all.map((q) => q.id);
-  }
-
-  if (questionIds.length === 0) {
+  if (questionOrder.length === 0) {
     return NextResponse.json({ error: "İmtahan üçün sual tapılmadı" }, { status: 404 });
-  }
-
-  // Build question order
-  const questionOrder = shuffleQs ? shuffle(questionIds) : [...questionIds];
-
-  // Build option orders: for each question, shuffle option indices
-  const questionData = await db
-    .select({ id: questions.id, options: questions.options })
-    .from(questions);
-
-  const optionOrders: Record<string, number[]> = {};
-  for (const q of questionData) {
-    if (!questionIds.includes(q.id)) continue;
-    const opts = JSON.parse(q.options) as string[];
-    const indices = Array.from({ length: opts.length }, (_, i) => i);
-    optionOrders[String(q.id)] = shuffleOpts ? shuffle(indices) : indices;
   }
 
   const [newSession] = await db.insert(examSessions).values({

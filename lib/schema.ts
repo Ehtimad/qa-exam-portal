@@ -81,7 +81,8 @@ export const questions = pgTable("questions", {
   imageUrl:       text("image_url"),
   explanation:    text("explanation"),
   teacherId:      text("teacher_id"),               // owner; null = global
-  category:       text("category").notNull().default("ISTQB"), // e.g. "ISTQB", "Java QA Automation"
+  category:       text("category").notNull().default("ISTQB"), // e.g. "ISTQB", "Automation"
+  similarGroup:   text("similar_group"),            // questions sharing a group are alternatives: a student gets at most one
   deletedAt:      timestamp("deleted_at"),
   createdAt:      timestamp("created_at").notNull().defaultNow(),
 });
@@ -98,6 +99,8 @@ export const exams = pgTable("exams", {
   shuffleOptions:   boolean("shuffle_options").notNull().default(true),
   targetType:       text("target_type").notNull().default("all"),
   // "all" | "student" | "non-student"
+  questionCount:    integer("question_count"),
+  // classic only: questions drawn per student (one per similar group); null = every attached question
   kind:             text("kind").notNull().default("classic"),
   // "classic" = old group-based test flow | "graded" = per-student access, open questions, manual grading
   deletedAt:        timestamp("deleted_at"),
