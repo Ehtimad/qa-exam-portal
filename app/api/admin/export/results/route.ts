@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getPassPct } from "@/lib/settings";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { examAttempts, users } from "@/lib/schema";
@@ -13,6 +14,7 @@ async function requireAdmin() {
 
 export async function GET() {
   if (!await requireAdmin()) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const passPct = await getPassPct();
 
   const attempts = await db
     .select({
@@ -39,7 +41,7 @@ export async function GET() {
     "Bal": a.score,
     "Maks Bal": a.maxScore,
     "Faiz (%)": Math.round((a.score / a.maxScore) * 100),
-    "Nəticə": Math.round((a.score / a.maxScore) * 100) >= 70 ? "Keçdi" : "Kəsildi",
+    "Nəticə": Math.round((a.score / a.maxScore) * 100) >= passPct ? "Keçdi" : "Kəsildi",
     "Düzgün Cavab": a.correctAnswers,
     "Ümumi Sual": a.totalQuestions,
     "Tab Keçid": a.tabSwitches,

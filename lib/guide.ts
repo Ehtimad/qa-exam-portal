@@ -1,7 +1,7 @@
 import {
   canManageUsers, canViewStudents, canApproveStudents, canViewResults, canExportResults,
   canManageQuestions, canUploadQuestions, canManageExams, canViewAnalytics, canManageGroups,
-  canManageMaterials, canSendNotifications, canManageAds, canGiveFeedback, canManageForms, isStaff,
+  canManageMaterials, canSendNotifications, canManageAds, canGiveFeedback, canManageForms, isStaff, canAssignRoles,
 } from "./rbac";
 
 export interface GuideSection {
@@ -52,7 +52,7 @@ const RULES: Rule[] = [
     steps: [
       "Hər imtahan 100 bal üzərindən qiymətləndirilir. Hər sualın öz balı var: çətin sual daha çox bal gətirir.",
       "Çox cavablı suallarda qismən bal verilə bilər: yanlış seçim düzgün seçimin balını azaldır.",
-      "70% və yuxarı nəticə «Keçdi» sayılır.",
+      "Keçid həddindən (admin təyin edir, adətən 70%) yuxarı nəticə «Keçdi» sayılır.",
     ],
   } },
   { show: student, section: {
@@ -61,7 +61,7 @@ const RULES: Rule[] = [
       "İmtahandan sonra hər sualda sizin cavabınız, düzgün cavab, aldığınız bal görünür.",
       "Səhv cavablarda qısa izahat və mövzunun hansı mühazirədə olduğu yazılır: ətraflı öyrənmək üçün həmin dərsə baxın.",
       "«Nəticəni PDF yüklə» düyməsi nəticəni fayl kimi yükləyir.",
-      "70% və yuxarı nəticədə «Sertifikat yüklə» düyməsi görünür. Sertifikatın altındakı link ilə onun əsl olduğunu hər kəs yoxlaya bilər.",
+      "Keçid həddini keçəndə «Sertifikat yüklə» düyməsi görünür. Sertifikatın altındakı link ilə onun əsl olduğunu hər kəs yoxlaya bilər.",
     ],
   } },
   { show: student, section: {
@@ -76,8 +76,9 @@ const RULES: Rule[] = [
     steps: [
       "Materiallar: müəllimin paylaşdığı dərs materialları.",
       "Sorğular: müəllimin sorğularına cavab verin.",
-      "Rəylər: müəlliminizə qiymət və şərh yazın, müəllimin sizə yazdığı rəyləri oxuyun.",
-      "Mesajlar: müəllim və adminlə yazışma. Bildirişlər zəng (🔔) işarəsindədir.",
+      "Rəylər: öz müəlliminizə qiymət və şərh yazın, müəllimin sizə yazdığı rəyləri oxuyun.",
+      "Mesajlar: öz qrupunuzdakı tələbələr, müəlliminiz və admin ilə yazışma. Bildirişlər zəng (🔔) işarəsindədir.",
+      "Materiallar və imtahanlar yalnız öz qrupunuz üçün (və ümumi) olanlardır.",
       "Məlumatlarım: adınızı, qrupunuzu və şifrənizi dəyişin.",
     ],
   } },
@@ -88,6 +89,16 @@ const RULES: Rule[] = [
     steps: [
       "Daxil olanda birbaşa panel açılır. Yuxarı sətirdə Mesajlar və Çıxış, altında bölmələr var.",
       "Bölmələr rolunuza görə görünür: görmədiyiniz bölmə sizin rolunuza aid deyil.",
+    ],
+  } },
+  { show: canAssignRoles, section: {
+    id: "roles", title: "Rollar, icazələr və keçid faizi", where: "Panel → Rollar",
+    steps: [
+      "Cədvəldə hər rol üçün nəyi edə biləcəyini işarələyin və «Saxla» basın. Dəyişiklik bir neçə saniyəyə hamı üçün qüvvəyə minir.",
+      "Admin həmişə hər şeyi edə bilər: bu sütun dəyişdirilmir.",
+      "«Tələbə: öz qrupundan kənar» bölməsində tələbəyə əlavə icazə verin: başqa qruplara yazmaq, istənilən müəllimə rəy, bütün materiallar.",
+      "«Keçid faizi»: bu faizdən yuxarı nəticə «Keçdi» sayılır və sertifikat verilir.",
+      "«Standarta qaytar» ilkin qaydaları geri gətirir (saxlamaq lazımdır).",
     ],
   } },
   { show: canViewStudents, section: {
@@ -134,7 +145,7 @@ const RULES: Rule[] = [
     id: "exam-create", title: "İmtahan yaratmaq", where: "Panel → İmtahanlar → + İmtahan əlavə et",
     steps: [
       "Başlıq yazın və qrup seçin (boş = bütün qruplar).",
-      "«Suallar hansı qrupdan götürülsün»: ISTQB, Automation və s. seçin, seçilən qrupun bütün sualları imtahana düşür. Tək-tək sual üçün siyahıdakı «Suallar» düyməsindən istifadə edin.",
+      "«Suallar hansı qrupdan götürülsün» siyahısından ISTQB, Automation və s. seçin, seçilən qrupun bütün sualları imtahana düşür. Tək-tək sual üçün siyahıdakı «Suallar» düyməsindən istifadə edin.",
       "Vaxt limiti (dəqiqə) və hər tələbəyə düşən sual sayını yazın. Məsələn, 98 suallıq bazadan 30 sual: hər tələbəyə oxşar qruplardan 30 fərqli sual düşür.",
       "Başlama və bitmə vaxtı: tələbə yalnız bu aralıqda başlaya bilər. Boş qalsa, dərhal açıqdır və limitsiz qalır.",
       "«Aktiv» işarəsi imtahanı tələbələrə göstərir. «Sualları/Variantları qarışdır» hər tələbəyə fərqli ardıcıllıq verir.",

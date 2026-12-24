@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
 
-export default function ResultsFilterBar({ groups, exams = [] }: { groups: string[]; exams?: { id: string; title: string }[] }) {
+export default function ResultsFilterBar({ groups, exams = [], passPct = 70 }: { groups: string[]; exams?: { id: string; title: string }[]; passPct?: number }) {
   const router = useRouter();
   const params = useSearchParams();
 
@@ -51,8 +51,8 @@ export default function ResultsFilterBar({ groups, exams = [] }: { groups: strin
         className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
       >
         <option value="">Bütün nəticələr</option>
-        <option value="pass">Keçdi (≥70%)</option>
-        <option value="fail">Kəsildi (&lt;70%)</option>
+        <option value="pass">Keçdi (≥{passPct}%)</option>
+        <option value="fail">Kəsildi (&lt;{passPct}%)</option>
       </select>
     </div>
   );

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getPassPct } from "@/lib/settings";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { examAttempts, exams, users } from "@/lib/schema";
@@ -32,6 +33,7 @@ export async function GET() {
     .leftJoin(exams, eq(examAttempts.examId, exams.id))
     .orderBy(sql`${examAttempts.completedAt} DESC`);
 
+  const passPct = await getPassPct();
   const doc = newPdf("landscape");
 
   doc.setFont(SANS, "bold");
@@ -54,7 +56,7 @@ export async function GET() {
       `${pct}%`,
       `${r.correctAnswers}/${r.totalQuestions}`,
       dur,
-      pct >= 70 ? "Keçdi" : "Kəsildi",
+      pct >= passPct ? "Keçdi" : "Kəsildi",
       fmtDateTime(r.completedAt),
     ];
   });
@@ -87,7 +89,7 @@ export async function GET() {
     },
   });
 
-  const passCount = results.filter((r) => (r.score / r.maxScore) * 100 >= 70).length;
+  const passCount = results.filter((r) => (r.score / r.maxScore) * 100 >= passPct).length;
   const avg = results.length > 0
     ? Math.round(results.reduce((s, r) => s + (r.score / r.maxScore) * 100, 0) / results.length)
     : 0;

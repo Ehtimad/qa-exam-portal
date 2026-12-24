@@ -2,7 +2,6 @@ import { newPdf, SANS, C, fill, stroke, color, num, type RGB } from "./doc";
 import { fmtDateTime, fmtDuration } from "../format";
 import type { jsPDF } from "jspdf";
 
-export const PASS_PCT = 70;
 
 export interface ResultPdfData {
   id: string;
@@ -14,6 +13,7 @@ export interface ResultPdfData {
   correctAnswers: number; totalQuestions: number;
   duration: number | null;
   viewer: "student" | "staff";
+  passPct: number;
   questions: {
     text: string; options: string[]; correctAnswers: number[]; explanation: string | null;
     given: number[]; earned: number; points: number; status: "correct" | "partial" | "wrong";
@@ -25,6 +25,7 @@ export function drawResultPdf(d: ResultPdfData): jsPDF {
   const attempt = d;
   const { studentName, groupName, viewer, title } = d;
   const pct = Math.round((d.score / d.maxScore) * 100);
+  const PASS_PCT = d.passPct;
   const passed = pct >= PASS_PCT;
   const scored = d.questions.map((x) => ({ q: x, given: x.given, earned: x.earned, points: x.points, status: x.status }));
   const doc = newPdf("portrait");

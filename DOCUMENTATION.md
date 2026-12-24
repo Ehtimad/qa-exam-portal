@@ -1,4 +1,4 @@
-# QA Exam Portal — Tam Sənədləşmə (v20)
+# QA Exam Portal — Tam Sənədləşmə (v21)
 
 > **Canlı:** https://exam-portal-nine-azure.vercel.app  
 > **Repo:** GitHub — Ehtimad/qa-exam-portal  
@@ -7,6 +7,13 @@
 ---
 
 ## Changelog
+
+### v21 (2026-12-24) — Rollar, keçid faizi, tələbə öz qrupunda
+- **Panel → Rollar** (yalnız admin): hər rolun icazələri cədvəldə seçilir, `app_meta.role_permissions`-da saxlanır (`lib/permissions.ts` — siyahı və standartlar, `lib/settings.ts` — 10 s keş). Admin həmişə hər şeyi edir. `auth()` hər sorğuda icazələri yeniləyir, bütün `can…()` yoxlamaları onları istifadə edir.
+- **Keçid faizi** eyni səhifədən təyin olunur (`app_meta.pass_pct`, standart 70): nəticələr, PDF, sertifikat, yoxlama linki, Excel/PDF eksport, ana səhifə.
+- Tələbə standart olaraq yalnız öz qrupundakı tələbələrə, öz müəlliminə və adminə yazır (`lib/scope.ts`); rəyi yalnız öz müəlliminə verir (`/api/user/feedback-teachers`); materiallar və bildirişlər qrupa bazadakı cari qrupla süzülür. Əlavə icazələr Rollar səhifəsinin «Tələbə» bölməsindədir.
+- Silinən qrup daha geri qayıtmır: başlanğıcda `users.group_name`-dən qrup yaradan kod silindi, qrup silinəndə istifadəçilərdəki ad da təmizlənir, ad dəyişəndə yenilənir.
+- İmtahan formasında sual qrupları axtarışlı dropdown-dur (`components/MultiSelect.tsx`).
 
 ### v20 (2026-12-24) — PDF-lər və təlimat
 - Nəticə PDF-i, sertifikat və admin «PDF Export» yeni şriftlə (Source Sans Pro, Noto Serif; `lib/pdf/`) çəkilir: ə, ı, ş, ğ, İ artıq qırılmır.

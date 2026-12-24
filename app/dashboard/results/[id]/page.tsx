@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { getPassPct } from "@/lib/settings";
 import { db } from "@/lib/db";
 import { examAttempts, exams } from "@/lib/schema";
 import { eq, and } from "drizzle-orm";
@@ -25,7 +26,8 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
     : [];
 
   const pct = Math.round((attempt.score / attempt.maxScore) * 100);
-  const passed = pct >= 70;
+  const passPct = await getPassPct();
+  const passed = pct >= passPct;
 
   const dur = attempt.duration
     ? `${Math.floor(attempt.duration / 60)} dəq ${attempt.duration % 60} san`
@@ -65,7 +67,7 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
             <div className="flex flex-col items-end gap-3">
               <div>
                 <div className="text-sm text-gray-500">Nəticə</div>
-                <div className={`text-5xl font-bold ${pct >= 70 ? "text-green-600" : pct >= 50 ? "text-amber-600" : "text-red-600"}`}>
+                <div className={`text-5xl font-bold ${pct >= passPct ? "text-green-600" : pct >= 50 ? "text-amber-600" : "text-red-600"}`}>
                   {pct}%
                 </div>
               </div>

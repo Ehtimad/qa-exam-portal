@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getPassPct } from "@/lib/settings";
 import { db } from "@/lib/db";
 import { examAttempts, users } from "@/lib/schema";
 import { and, eq, gte } from "drizzle-orm";
@@ -31,8 +32,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   const pct = Math.round((attempt.score / attempt.maxScore) * 100);
 
-  if (pct < 70) {
-    return NextResponse.json({ valid: false, error: "Bu cəhd üçün sertifikat verilməyib (keçmə faizi < 70%)" });
+  const passPct = await getPassPct();
+  if (pct < passPct) {
+    return NextResponse.json({ valid: false, error: `Bu cəhd üçün sertifikat verilməyib (keçmə faizi < ${passPct}%)` });
   }
 
   return NextResponse.json({

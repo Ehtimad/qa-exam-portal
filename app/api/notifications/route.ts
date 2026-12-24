@@ -3,13 +3,14 @@ import { db } from "@/lib/db";
 import { notifications, notificationReads } from "@/lib/schema";
 import { and, eq, isNull, or, desc, inArray } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { getMe } from "@/lib/scope";
 
 export async function GET() {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const uid = session.user.id;
-  const groupId = session.user.groupId ?? null;
+  const groupId = (await getMe(uid))?.groupId ?? null; // from the database, not the older sign-in token
 
   const rows = await db
     .select()

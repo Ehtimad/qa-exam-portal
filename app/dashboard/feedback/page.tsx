@@ -49,7 +49,7 @@ export default function StudentFeedbackPage() {
   const [tab, setTab] = useState<"give" | "received" | "given">("give");
 
   useEffect(() => {
-    fetch("/api/teachers").then((r) => r.json()).then(setTeachers).catch(() => {});
+    fetch("/api/user/feedback-teachers").then((r) => r.json()).then((t: Teacher[]) => { setTeachers(t); if (t.length === 1) setForm((f) => (f.toUserId ? f : { ...f, toUserId: t[0].id })); }).catch(() => {});
     fetch("/api/admin/feedbacks?mode=received").then((r) => r.json()).then((d) => setReceived(d.feedbacks ?? [])).catch(() => {});
     fetch("/api/admin/feedbacks?mode=given").then((r) => r.json()).then((d) => setGiven(d.feedbacks ?? [])).catch(() => {});
   }, [success]);

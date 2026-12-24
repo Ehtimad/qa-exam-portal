@@ -477,17 +477,7 @@ async function syncData(sql: Sql) {
     console.log("[init-db] Admin yaradıldı");
   }
 
-  // ── Seed groups from existing unique group_name values ───────────────
-  await sql`
-    INSERT INTO groups (id, name, created_at)
-    SELECT gen_random_uuid(), group_name, NOW()
-    FROM (SELECT DISTINCT group_name FROM users WHERE group_name IS NOT NULL) g
-    ON CONFLICT (name) DO NOTHING`;
-
-  // Link existing users to their group_id if not already linked
-  await sql`
-    UPDATE users u
-    SET group_id = g.id
-    FROM groups g
-    WHERE u.group_name = g.name AND u.group_id IS NULL`;
+  // Groups used to be filled from users.group_name here on every start. That
+  // brought deleted groups back (their name stayed on the users), so it is gone:
+  // the one-time move to the groups table happened long ago.
 }

@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth";
+import { getPassPct } from "@/lib/settings";
 import { redirect } from "next/navigation";
 
 export default async function Home() {
   const session = await auth();
+  const passPct = await getPassPct();
   if (session) redirect("/dashboard");
 
   return (
@@ -63,7 +65,7 @@ export default async function Home() {
         <div className="grid grid-cols-3 gap-4 max-w-sm mx-auto">
           {[
             { value: "100", label: "Sual" },
-            { value: "70%", label: "Keçmə həddi" },
+            { value: `${passPct}%`, label: "Keçmə həddi" },
             { value: "PDF", label: "Sertifikat" },
           ].map((s) => (
             <div key={s.label} className="bg-white/10 rounded-xl p-4">

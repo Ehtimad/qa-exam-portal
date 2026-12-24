@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { getPassPct } from "@/lib/settings";
 import { db } from "@/lib/db";
 import { examAttempts, users } from "@/lib/schema";
 import { eq } from "drizzle-orm";
@@ -36,7 +37,8 @@ export default async function AdminResultDetailPage({ params }: { params: Promis
   if (!attempt) notFound();
 
   const pct = Math.round((attempt.score / attempt.maxScore) * 100);
-  const passed = pct >= 70;
+  const passPct = await getPassPct();
+  const passed = pct >= passPct;
   const dur = attempt.duration
     ? `${Math.floor(attempt.duration / 60)} dəq ${attempt.duration % 60} san`
     : "–";
@@ -61,7 +63,7 @@ export default async function AdminResultDetailPage({ params }: { params: Promis
                 <div className={`text-3xl font-bold ${passed ? "text-green-600" : "text-red-600"}`}>
                   {attempt.score}/{attempt.maxScore}
                 </div>
-                <div className={`text-sm font-medium ${pct >= 70 ? "text-green-600" : pct >= 50 ? "text-amber-600" : "text-red-600"}`}>
+                <div className={`text-sm font-medium ${pct >= passPct ? "text-green-600" : pct >= 50 ? "text-amber-600" : "text-red-600"}`}>
                   {pct}% — {passed ? "Keçdi" : "Kəsildi"}
                 </div>
                 <div className="text-xs text-gray-500">{attempt.correctAnswers}/{attempt.totalQuestions} düzgün</div>

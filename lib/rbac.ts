@@ -22,70 +22,43 @@ export function isStaff(role: string | null | undefined): boolean {
   return ["admin", "manager", "reporter", "worker", "teacher"].includes(role ?? "");
 }
 
-export function canManageUsers(role: string): boolean {
-  return role === "admin";
+import { defaultMatrix, PERMISSIONS, type PermissionMatrix } from "./permissions";
+
+// The live matrix. lib/settings.ts loads the admin's choices from the database
+// before each request (see auth() in lib/auth.ts); until then the defaults apply.
+let matrix: PermissionMatrix = defaultMatrix();
+const KNOWN = new Set(PERMISSIONS.map((p) => p.key));
+
+export function applyPermissions(m: PermissionMatrix) {
+  const next = defaultMatrix();
+  for (const [role, keys] of Object.entries(m)) next[role] = keys.filter((k) => KNOWN.has(k));
+  matrix = next;
 }
 
-export function canManageQuestions(role: string): boolean {
-  return ["admin", "manager", "worker", "teacher"].includes(role);
+/** Admin can always do everything, so nobody can lock the admin out. */
+export function can(role: string | null | undefined, key: string): boolean {
+  if (role === "admin") return true;
+  return !!role && (matrix[role] ?? []).includes(key);
 }
 
-export function canManageGroups(role: string): boolean {
-  return ["admin", "manager"].includes(role);
-}
+export const canManageUsers       = (r: string) => can(r, "users.manage");
+export const canDeleteUsers       = (r: string) => can(r, "users.delete");
+export const canViewStudents      = (r: string) => can(r, "students.view");
+export const canApproveStudents   = (r: string) => can(r, "students.approve");
+export const canViewResults       = (r: string) => can(r, "results.view");
+export const canExportResults     = (r: string) => can(r, "results.export");
+export const canManageQuestions   = (r: string) => can(r, "questions.manage");
+export const canUploadQuestions   = (r: string) => can(r, "questions.upload");
+export const canManageExams       = (r: string) => can(r, "exams.manage");
+export const canViewAnalytics     = (r: string) => can(r, "analytics.view");
+export const canManageGroups      = (r: string) => can(r, "groups.manage");
+export const canManageMaterials   = (r: string) => can(r, "materials.manage");
+export const canSendNotifications = (r: string) => can(r, "notifications.send");
+export const canManageAds         = (r: string) => can(r, "ads.manage");
+export const canGiveFeedback      = (r: string) => can(r, "feedback.use");
+export const canManageForms       = (r: string) => can(r, "forms.manage");
 
-export function canManageExams(role: string): boolean {
-  return ["admin", "manager", "teacher"].includes(role);
-}
-
-export function canViewResults(role: string): boolean {
-  return ["admin", "manager", "reporter", "teacher"].includes(role);
-}
-
-export function canExportResults(role: string): boolean {
-  return ["admin", "manager", "reporter"].includes(role);
-}
-
-export function canViewAnalytics(role: string): boolean {
-  return ["admin", "manager", "reporter"].includes(role);
-}
-
-export function canDeleteUsers(role: string): boolean {
-  return role === "admin";
-}
-
-export function canUploadQuestions(role: string): boolean {
-  return ["admin", "manager", "worker"].includes(role);
-}
-
+/** Roles are given only by the admin (fixed: this is what guards the role page itself). */
 export function canAssignRoles(role: string): boolean {
   return role === "admin";
-}
-
-export function canManageMaterials(role: string): boolean {
-  return ["admin", "manager", "teacher"].includes(role);
-}
-
-export function canViewStudents(role: string): boolean {
-  return ["admin", "manager", "reporter", "teacher"].includes(role);
-}
-
-export function canSendNotifications(role: string): boolean {
-  return ["admin", "manager", "teacher"].includes(role);
-}
-
-export function canManageAds(role: string): boolean {
-  return ["admin", "manager"].includes(role);
-}
-
-export function canApproveStudents(role: string): boolean {
-  return ["admin", "teacher"].includes(role);
-}
-
-export function canGiveFeedback(role: string): boolean {
-  return ["student", "teacher", "admin"].includes(role);
-}
-
-export function canManageForms(role: string): boolean {
-  return ["admin", "manager", "teacher"].includes(role);
 }

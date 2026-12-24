@@ -5,6 +5,7 @@ import { feedbacks, users } from "@/lib/schema";
 import { eq, desc, and, or } from "drizzle-orm";
 import { canGiveFeedback } from "@/lib/rbac";
 import { initDatabase } from "@/lib/init-db";
+import { getMe, feedbackTeacherScope } from "@/lib/scope";
 
 export async function GET(req: NextRequest) {
   await initDatabase();
@@ -95,6 +96,11 @@ export async function POST(req: NextRequest) {
 
   const [target] = await db.select({ id: users.id, role: users.role }).from(users).where(eq(users.id, toUserId)).limit(1);
   if (!target) return NextResponse.json({ error: "İstifadəçi tapılmadı" }, { status: 404 });
+  const me = await getMe(session.user.id);
+  const scope = me ? feedbackTeacherScope(me) : [];
+  if (scope && !scope.includes(toUserId)) {
+    return NextResponse.json({ error: "Yalnız öz müəlliminizə rəy verə bilərsiniz" }, { status: 403 });
+  }
 
   const type = session.user.role === "student" ? "student_to_teacher" : "teacher_to_student";
 

@@ -4,7 +4,7 @@ import {
   canManageUsers, canViewResults, canViewAnalytics,
   canManageQuestions, canManageExams, canManageGroups,
   canManageMaterials, canSendNotifications, canManageAds,
-  canGiveFeedback, canManageForms, canViewStudents,
+  canGiveFeedback, canManageForms, canViewStudents, canAssignRoles,
 } from "@/lib/rbac";
 import NavBadges from "./NavBadges";
 import AdminTabs from "./AdminTabs";
@@ -29,6 +29,7 @@ export default async function AdminNav({ current }: { current?: string }) {
     { key: "activity",      href: "/admin/activity",       label: "Fəaliyyət",     show: canManageUsers(role) },
     { key: "feedback",      href: "/admin/feedback",       label: "Rəylər",        show: canGiveFeedback(role) },
     { key: "teacher-forms", href: "/admin/teacher-forms",  label: "Sorğular",      show: canManageForms(role) },
+    { key: "roles",         href: "/admin/roles",          label: "Rollar",        show: canAssignRoles(role) },
   ];
 
   // Two rows: title + messages + sign-out on top, the sections as one row of tabs

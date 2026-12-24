@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { getMe, messageContactIds } from "@/lib/scope";
 import { db } from "@/lib/db";
 import { messages, users } from "@/lib/schema";
 import { pusher } from "@/lib/pusher";
@@ -44,6 +45,11 @@ export async function POST(req: NextRequest) {
   const { receiverId, content } = await req.json();
   if (!receiverId || !content?.trim()) {
     return NextResponse.json({ error: "receiverId and content required" }, { status: 400 });
+  }
+  const me = await getMe(session.user.id);
+  const allowed = me ? await messageContactIds(me) : new Set<string>();
+  if (allowed && !allowed.has(receiverId)) {
+    return NextResponse.json({ error: "Yalnız öz qrupunuza, müəlliminizə və adminə yaza bilərsiniz" }, { status: 403 });
   }
 
   const [msg] = await db

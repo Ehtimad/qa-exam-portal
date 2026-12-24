@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { getPassPct } from "@/lib/settings";
 import { db } from "@/lib/db";
 import { examAttempts, examSessions, examQuestions, exams, questions, users } from "@/lib/schema";
 import { eq, desc, and, isNull, inArray } from "drizzle-orm";
@@ -79,6 +80,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     .limit(10);
 
   const { error: startError } = await searchParams;
+  const passPct = await getPassPct();
 
   const [activeSession] = await db
     .select({ id: examSessions.id, examId: examSessions.examId })
@@ -209,7 +211,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                           {attempt.score}/{attempt.maxScore}
                         </td>
                         <td className="py-3 text-right">
-                          <span className={`font-medium ${pct >= 70 ? "text-green-600" : pct >= 50 ? "text-amber-600" : "text-red-600"}`}>
+                          <span className={`font-medium ${pct >= passPct ? "text-green-600" : pct >= 50 ? "text-amber-600" : "text-red-600"}`}>
                             {pct}%
                           </span>
                         </td>

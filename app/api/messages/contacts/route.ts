@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { messages, users } from "@/lib/schema";
 import { isNull, or, eq, and, ne, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { getMe, messageContactIds } from "@/lib/scope";
 
 // GET /api/messages/contacts — all users current user can chat with + unread counts
 export async function GET() {
@@ -11,10 +12,14 @@ export async function GET() {
 
   const uid = session.user.id;
 
-  const allUsers = await db
+  const me = await getMe(uid);
+  const allowed = me ? await messageContactIds(me) : new Set<string>();
+  const everyone = await db
     .select({ id: users.id, name: users.name, email: users.email, role: users.role, image: users.image })
     .from(users)
     .where(and(ne(users.id, uid), isNull(users.deletedAt)));
+  // a student sees their group, their teacher and the admins (unless the admin allowed more)
+  const allUsers = allowed ? everyone.filter((u) => allowed.has(u.id)) : everyone;
 
   const unreadRows = await db
     .select({ senderId: messages.senderId, cnt: sql<number>`count(*)::int` })

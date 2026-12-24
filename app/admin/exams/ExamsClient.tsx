@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import MultiSelect from "@/components/MultiSelect";
 import Link from "next/link";
 
 interface Group { id: string; name: string; }
@@ -251,20 +252,19 @@ export default function ExamsClient({ initialExams, groups, categories = [] }: {
               </div>
               {editExam?.kind !== "graded" && categories.length > 0 && <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Suallar hansı qrupdan götürülsün</label>
-                <div className="flex flex-wrap gap-2">
-                  {categories.map((c) => {
-                    const on = form.categories.includes(c.name);
+                <MultiSelect
+                  placeholder="Qrup seçin (ISTQB, Automation…)"
+                  value={form.categories}
+                  onChange={(v) => setForm({ ...form, categories: v })}
+                  options={categories.map((c) => {
                     const inExam = editExam?.categoryCounts?.[c.name] ?? 0;
-                    return (
-                      <label key={c.name} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm cursor-pointer ${on ? "border-blue-500 bg-blue-50 text-blue-800" : "border-gray-300 text-gray-700"}`}>
-                        <input type="checkbox" checked={on}
-                          onChange={(ev) => setForm({ ...form, categories: ev.target.checked ? [...form.categories, c.name] : form.categories.filter((x) => x !== c.name) })} />
-                        {c.name} ({c.total})
-                        {!on && inExam > 0 && <span className="text-xs text-gray-500">· imtahanda {inExam}</span>}
-                      </label>
-                    );
+                    return {
+                      value: c.name,
+                      label: `${c.name} (${c.total})`,
+                      note: !form.categories.includes(c.name) && inExam > 0 ? `imtahanda ${inExam}` : undefined,
+                    };
                   })}
-                </div>
+                />
                 <p className="text-xs text-gray-500 mt-1">
                   Seçilən qrupun bütün sualları imtahana düşür. Seçimi götürsəniz, o qrupun sualları imtahandan çıxır. Tək-tək sual seçmək üçün «Suallar» düyməsindən istifadə edin.
                 </p>

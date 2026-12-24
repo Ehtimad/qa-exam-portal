@@ -8,8 +8,9 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { authConfig } from "@/auth.config";
 import { checkLoginRateLimit, resetLoginRateLimit } from "./rate-limit";
+import { loadSettings } from "./settings";
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+const nextAuth = NextAuth({
   ...authConfig,
   adapter: DrizzleAdapter(db, {
     usersTable: users,
@@ -150,4 +151,15 @@ declare module "next-auth" {
       impersonatedBy?: string | null;
     };
   }
+}
+
+export const { handlers, signIn, signOut } = nextAuth;
+
+/**
+ * The signed-in session. Also refreshes the admin's role permissions (cached
+ * for a few seconds) so every can…() check after it uses the current rules.
+ */
+export async function auth() {
+  const [session] = await Promise.all([nextAuth.auth(), loadSettings()]);
+  return session;
 }
