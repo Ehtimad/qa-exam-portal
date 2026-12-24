@@ -13,7 +13,11 @@ interface Question {
   imageUrl?: string | null;
   explanation?: string | null;
   teacherId?: string | null;
+  category?: string | null;
 }
+
+// Suggested categories; any new name typed in the form also works.
+const BASE_CATEGORIES = ["ISTQB", "Java QA Automation"];
 
 interface Teacher { id: string; name: string; }
 
@@ -27,11 +31,12 @@ interface FormState {
   correctAnswers: number[];
   imageUrl: string;
   explanation: string;
+  category: string;
 }
 
 const EMPTY_FORM: FormState = {
   text: "", type: "single", points: 5,
-  options: ["", "", "", ""], correctAnswers: [], imageUrl: "", explanation: "",
+  options: ["", "", "", ""], correctAnswers: [], imageUrl: "", explanation: "", category: "ISTQB",
 };
 
 // Inline dropdown multi-select (no absolute positioning — expands in-flow to avoid z-index issues inside modals)
@@ -107,6 +112,7 @@ export default function QuestionsClient({
   const router = useRouter();
   const [questions, setQuestions] = useState(initialQuestions);
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [editQ, setEditQ] = useState<Question | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -132,12 +138,22 @@ export default function QuestionsClient({
   const [bulkTeacherId, setBulkTeacherId] = useState<string>("");
   const [bulkTeacherSaving, setBulkTeacherSaving] = useState(false);
 
+  // Bulk category change
+  const [bulkCategoryOpen, setBulkCategoryOpen] = useState(false);
+  const [bulkCategory, setBulkCategory] = useState("");
+  const [bulkCategorySaving, setBulkCategorySaving] = useState(false);
+
   // Pagination
   const [pageSize, setPageSize] = useState(25);
   const [currentPage, setCurrentPage] = useState(1);
 
+  const categoryOf = (q: Question) => q.category || "ISTQB";
+  const categories = Array.from(new Set([...BASE_CATEGORIES, ...questions.map(categoryOf)]));
+  const countByCategory = (c: string) => questions.filter((q) => categoryOf(q) === c).length;
+
   const filtered = questions.filter((q) =>
-    !search || q.text.toLowerCase().includes(search.toLowerCase())
+    (!search || q.text.toLowerCase().includes(search.toLowerCase())) &&
+    (!categoryFilter || categoryOf(q) === categoryFilter)
   );
   const totalPages = Math.ceil(filtered.length / pageSize);
   const paginated = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -159,8 +175,9 @@ export default function QuestionsClient({
     setFormExamLoading(true);
     const res = await fetch("/api/admin/exams");
     if (res.ok) {
-      const data = await res.json() as { id: string; title: string }[];
-      setFormExamOptions(data.map((e) => ({ id: e.id, name: e.title, assigned: false })));
+      const data = await res.json() as { id: string; title: string; kind?: string }[];
+      // graded exams keep their own (open/code) questions, bank questions are not used there
+      setFormExamOptions(data.filter((e) => e.kind !== "graded").map((e) => ({ id: e.id, name: e.title, assigned: false })));
     }
     setFormExamLoading(false);
   }
@@ -169,8 +186,8 @@ export default function QuestionsClient({
     setBulkExamLoading(true);
     const res = await fetch("/api/admin/exams");
     if (res.ok) {
-      const data = await res.json() as { id: string; title: string }[];
-      setBulkExamOptions(data.map((e) => ({ id: e.id, name: e.title, assigned: false })));
+      const data = await res.json() as { id: string; title: string; kind?: string }[];
+      setBulkExamOptions(data.filter((e) => e.kind !== "graded").map((e) => ({ id: e.id, name: e.title, assigned: false })));
     }
     setBulkExamLoading(false);
   }
@@ -186,6 +203,7 @@ export default function QuestionsClient({
       correctAnswers: [...q.correctAnswers],
       imageUrl: q.imageUrl ?? "",
       explanation: q.explanation ?? "",
+      category: categoryOf(q),
     });
     setFormTeacherId(q.teacherId ?? "");
     setError("");
@@ -195,7 +213,7 @@ export default function QuestionsClient({
   function openAdd() {
     setEditQ(null);
     setShowAdd(true);
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, category: categoryFilter || EMPTY_FORM.category });
     setFormTeacherId("");
     setError("");
     loadAllExams();
@@ -238,6 +256,7 @@ export default function QuestionsClient({
       options: opts,
       imageUrl: form.imageUrl || null,
       explanation: form.explanation || null,
+      category: form.category.trim() || "ISTQB",
       lectureId: editQ ? (initialQuestions.find((q) => q.id === editQ.id) as unknown as { lectureId?: number })?.lectureId ?? 1 : 1,
       difficulty: "medium" as const,
       ...(isAdmin ? { teacherId: formTeacherId || null } : {}),
@@ -325,6 +344,24 @@ export default function QuestionsClient({
     router.refresh();
   }
 
+  async function saveBulkCategory() {
+    const cat = bulkCategory.trim();
+    if (!cat) return;
+    setBulkCategorySaving(true);
+    const res = await fetch("/api/admin/questions/bulk-category", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ questionIds: Array.from(selectedIds), category: cat }),
+    });
+    if (res.ok) {
+      setQuestions((prev) => prev.map((q) => selectedIds.has(q.id) ? { ...q, category: cat } : q));
+      setSelectedIds(new Set());
+    }
+    setBulkCategorySaving(false);
+    setBulkCategoryOpen(false);
+    setBulkCategory("");
+  }
+
   const showForm = showAdd || editQ !== null;
 
   return (
@@ -343,6 +380,17 @@ export default function QuestionsClient({
           </label>
           <button onClick={openAdd} className="btn-primary text-sm">+ Sual Əlavə Et</button>
         </div>
+      </div>
+
+      {/* Category tabs */}
+      <div className="flex flex-wrap gap-2 mb-4">
+        {[{ key: "", label: "Hamısı", n: questions.length }, ...categories.map((c) => ({ key: c, label: c, n: countByCategory(c) }))].map((t) => (
+          <button key={t.key || "all"} type="button"
+            onClick={() => { setCategoryFilter(t.key); setCurrentPage(1); setSelectedIds(new Set()); }}
+            className={`px-3 py-1.5 rounded-full text-sm border ${categoryFilter === t.key ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-200 hover:border-blue-400"}`}>
+            {t.label} <span className={categoryFilter === t.key ? "text-blue-100" : "text-gray-400"}>({t.n})</span>
+          </button>
+        ))}
       </div>
 
       {/* Search + per-page */}
@@ -461,6 +509,31 @@ export default function QuestionsClient({
               )}
             </div>
           )}
+          <div className="relative">
+            {bulkCategoryOpen && (
+              <div className="fixed inset-0 z-10" onClick={() => setBulkCategoryOpen(false)} />
+            )}
+            <button onClick={() => setBulkCategoryOpen((o) => !o)}
+              className="btn-secondary text-sm py-1.5 px-3 relative z-20">
+              Kateqoriya Dəyiş
+            </button>
+            {bulkCategoryOpen && (
+              <div className="absolute left-0 top-full mt-1 z-20 w-64 bg-white border border-gray-200 rounded-xl shadow-xl p-3">
+                <p className="text-xs font-semibold text-gray-600 mb-2">Kateqoriya seçin və ya yazın:</p>
+                <input list="question-categories" value={bulkCategory} onChange={(e) => setBulkCategory(e.target.value)}
+                  placeholder="məs. Java QA Automation" maxLength={60}
+                  className="w-full border border-gray-300 rounded-lg px-2 py-2 text-sm mb-3" />
+                <div className="flex gap-2">
+                  <button onClick={saveBulkCategory} disabled={bulkCategorySaving || !bulkCategory.trim()}
+                    className="btn-primary text-xs flex-1 py-1.5 disabled:opacity-50">
+                    {bulkCategorySaving ? "Saxlanılır..." : "Saxla"}
+                  </button>
+                  <button onClick={() => { setBulkCategoryOpen(false); setBulkCategory(""); }}
+                    className="btn-secondary text-xs flex-1 py-1.5">Ləğv et</button>
+                </div>
+              </div>
+            )}
+          </div>
           <button onClick={() => setSelectedIds(new Set())}
             className="ml-auto text-sm text-blue-600 hover:text-blue-800 font-medium">
             Seçimi sıfırla
@@ -480,6 +553,7 @@ export default function QuestionsClient({
                 </th>
                 <th className="text-left px-3 py-3 text-gray-500 font-medium w-12">#</th>
                 <th className="text-left px-3 py-3 text-gray-500 font-medium">Sual</th>
+                <th className="text-left px-3 py-3 text-gray-500 font-medium">Kateqoriya</th>
                 <th className="text-left px-3 py-3 text-gray-500 font-medium">Tip</th>
                 <th className="text-left px-3 py-3 text-gray-500 font-medium">Bal</th>
                 <th className="text-right px-3 py-3 text-gray-500 font-medium">Əməliyyatlar</th>
@@ -495,6 +569,7 @@ export default function QuestionsClient({
                   </td>
                   <td className="px-3 py-3 text-gray-400">{q.id}</td>
                   <td className="px-3 py-3 text-gray-900 max-w-xs truncate">{q.text}</td>
+                  <td className="px-3 py-3 text-xs text-gray-600 whitespace-nowrap">{categoryOf(q)}</td>
                   <td className="px-3 py-3">
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${q.type === "single" ? "bg-blue-50 text-blue-700" : "bg-purple-50 text-purple-700"}`}>
                       {q.type === "single" ? "Tək" : "Çoxlu"}
@@ -567,6 +642,15 @@ export default function QuestionsClient({
                     onChange={(e) => setForm({ ...form, points: parseInt(e.target.value) || 1 })}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Kateqoriya <span className="text-gray-400 font-normal">(siyahıdan seçin və ya yenisini yazın)</span>
+                </label>
+                <input list="question-categories" value={form.category} maxLength={60}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
               </div>
 
               <div>
@@ -657,6 +741,9 @@ export default function QuestionsClient({
           </div>
         </div>
       )}
+      <datalist id="question-categories">
+        {categories.map((c) => <option key={c} value={c} />)}
+      </datalist>
     </>
   );
 }

@@ -32,7 +32,7 @@ export default async function AdminUsersPage({
   let allUsers: DBUser[] = [];
   let allGroups: Group[] = [];
   let allTeachers: { id: string; name: string | null }[] = [];
-  let dbError = false;
+  let dbError: string | null = null;
 
   // Ensure teacher_id column exists before querying it
   await initDatabase().catch(() => {});
@@ -51,8 +51,9 @@ export default async function AdminUsersPage({
         .where(eq(users.role, "teacher")).orderBy(asc(users.name));
     }
     allGroups = await db.select().from(groups).orderBy(asc(groups.name));
-  } catch {
-    dbError = true;
+  } catch (e) {
+    console.error("[admin/users] query failed:", e);
+    dbError = e instanceof Error ? e.message : String(e);
   }
 
   const students   = allUsers.filter((u) => u.role === "student");
@@ -82,8 +83,9 @@ export default async function AdminUsersPage({
     <div className="max-w-6xl mx-auto px-4 py-8 space-y-8">
       {dbError ? (
         <div className="card text-center py-10">
-          <p className="text-amber-700 font-medium mb-2">Verilənlər bazası yenilənir...</p>
-          <p className="text-gray-500 text-sm">Bir neçə saniyə sonra səhifəni yeniləyin.</p>
+          <p className="text-amber-700 font-medium mb-2">İstifadəçiləri bazadan oxumaq alınmadı.</p>
+          <p className="text-gray-500 text-sm">Bir neçə saniyə sonra səhifəni yeniləyin. Təkrarlansa, aşağıdakı xətanı göndərin.</p>
+          {isAdmin && <pre className="mt-3 text-xs text-red-600 whitespace-pre-wrap break-all">{dbError.slice(0, 500)}</pre>}
         </div>
       ) : (
         <>

@@ -81,6 +81,7 @@ export const questions = pgTable("questions", {
   imageUrl:       text("image_url"),
   explanation:    text("explanation"),
   teacherId:      text("teacher_id"),               // owner; null = global
+  category:       text("category").notNull().default("ISTQB"), // e.g. "ISTQB", "Java QA Automation"
   deletedAt:      timestamp("deleted_at"),
   createdAt:      timestamp("created_at").notNull().defaultNow(),
 });

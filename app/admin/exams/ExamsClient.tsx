@@ -22,7 +22,7 @@ interface Exam {
 
 const EMPTY_FORM = {
   title: "", groupId: "", timeLimitMinutes: "" as string | number, isActive: false,
-  shuffleQuestions: true, shuffleOptions: true, kind: "classic" as "classic" | "graded",
+  shuffleQuestions: true, shuffleOptions: true,
 };
 
 export default function ExamsClient({ initialExams, groups }: { initialExams: Exam[]; groups: Group[] }) {
@@ -44,7 +44,6 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
       isActive: e.isActive,
       shuffleQuestions: e.shuffleQuestions,
       shuffleOptions: e.shuffleOptions,
-      kind: (e.kind === "graded" ? "graded" : "classic"),
     });
     setError("");
   }
@@ -60,10 +59,9 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
     if (!form.title.trim()) { setError("Başlıq daxil edin"); return; }
     setSaving(true);
     setError("");
-    const { kind, ...rest } = form;
+    // New exams are always classic; an empty one can be turned into a graded exam on its questions page.
     const payload = {
-      ...rest,
-      ...(editExam ? {} : { kind }), // type is chosen once, on create
+      ...form,
       groupId: form.groupId || null,
       timeLimitMinutes: form.timeLimitMinutes ? parseInt(String(form.timeLimitMinutes)) : null,
     };
@@ -186,17 +184,7 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
                 <input type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
               </div>
-              {!editExam && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">İmtahan tipi</label>
-                  <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as "classic" | "graded" })}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
-                    <option value="classic">Klassik test (qrupa görə, yalnız qapalı suallar)</option>
-                    <option value="graded">Fərdi icazəli (açıq + kod sualları, əl ilə yoxlama, email)</option>
-                  </select>
-                </div>
-              )}
-              {form.kind !== "graded" && <div>
+              {editExam?.kind !== "graded" && <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Qrup <span className="text-gray-400">(boş = hamıya)</span></label>
                 <select value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">

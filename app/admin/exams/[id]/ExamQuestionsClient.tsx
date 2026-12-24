@@ -10,6 +10,7 @@ interface Question {
   type: string;
   difficulty: string;
   points: number;
+  category?: string | null;
   assigned: boolean;
 }
 
@@ -19,24 +20,30 @@ const LECTURE_NAMES: Record<number, string> = {
 };
 
 export default function ExamQuestionsClient({
-  examId, examTitle, allQuestions,
+  examId, examTitle, allQuestions, canConvert = false,
 }: {
   examId: string;
   examTitle: string;
   allQuestions: Question[];
+  canConvert?: boolean;
 }) {
   const router = useRouter();
   const [assigned, setAssigned] = useState<Set<number>>(
     new Set(allQuestions.filter((q) => q.assigned).map((q) => q.id))
   );
   const [lecFilter, setLecFilter] = useState("");
+  const [catFilter, setCatFilter] = useState("");
+  const [converting, setConverting] = useState(false);
+  const categoryOf = (q: Question) => q.category || "ISTQB";
+  const categories = Array.from(new Set(allQuestions.map(categoryOf)));
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
 
   const filtered = allQuestions.filter((q) => {
-    const matchLec = !lecFilter || q.lectureId === parseInt(lecFilter);
+    const matchLec = !lecFilter || (categoryOf(q) === "ISTQB" && q.lectureId === parseInt(lecFilter));
+    const matchCat = !catFilter || categoryOf(q) === catFilter;
     const matchSearch = !search || q.text.toLowerCase().includes(search.toLowerCase());
-    return matchLec && matchSearch;
+    return matchLec && matchCat && matchSearch;
   });
 
   function toggle(id: number) {
@@ -70,8 +77,29 @@ export default function ExamQuestionsClient({
     router.refresh();
   }
 
+  async function handleConvert() {
+    if (!confirm("Bu imtahan açıq və kod sualları olan, tələbəyə fərdi icazə ilə verilən imtahana çevriləcək. Qrup seçimi silinəcək və imtahan deaktiv olacaq. Davam edilsin?")) return;
+    setConverting(true);
+    const res = await fetch(`/api/admin/gexam/${examId}/convert`, { method: "POST" });
+    setConverting(false);
+    if (res.ok) { router.push(`/admin/exams/${examId}/graded`); return; }
+    const d = await res.json().catch(() => ({}));
+    alert(d.error ?? "Xəta baş verdi");
+  }
+
   return (
     <>
+      {canConvert && (
+        <div className="card mb-6 flex items-center justify-between gap-4 border border-purple-100 bg-purple-50/40">
+          <div>
+            <p className="font-medium text-gray-900">Açıq və kod sualları lazımdır?</p>
+            <p className="text-sm text-gray-500">Sualları JSON faylından (cavab açarı, rubrika ilə) yükləmək və tələbələrə fərdi icazə vermək üçün imtahanı bu növə çevirin. Yalnız boş imtahanda mümkündür.</p>
+          </div>
+          <button onClick={handleConvert} disabled={converting} className="btn-secondary text-sm whitespace-nowrap">
+            {converting ? "Çevrilir..." : "Açıq suallı imtahana çevir"}
+          </button>
+        </div>
+      )}
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{examTitle}</h1>
@@ -87,9 +115,14 @@ export default function ExamQuestionsClient({
       <div className="flex gap-3 mb-4">
         <input type="text" placeholder="Sual axtar..." value={search} onChange={(e) => setSearch(e.target.value)}
           className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 flex-1 max-w-sm" />
+        <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)}
+          className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="">Bütün kateqoriyalar</option>
+          {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
         <select value={lecFilter} onChange={(e) => setLecFilter(e.target.value)}
           className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-          <option value="">Bütün mühazirələr</option>
+          <option value="">Bütün ISTQB mühazirələri</option>
           {Object.entries(LECTURE_NAMES).map(([k, v]) => (
             <option key={k} value={k}>M{k}: {v}</option>
           ))}
@@ -111,7 +144,7 @@ export default function ExamQuestionsClient({
                 </th>
                 <th className="text-left px-3 py-3 text-gray-500 font-medium w-12">#</th>
                 <th className="text-left px-3 py-3 text-gray-500 font-medium">Sual</th>
-                <th className="text-left px-3 py-3 text-gray-500 font-medium">Mühazirə</th>
+                <th className="text-left px-3 py-3 text-gray-500 font-medium">Kateqoriya / Mühazirə</th>
                 <th className="text-left px-3 py-3 text-gray-500 font-medium">Tip</th>
                 <th className="text-left px-3 py-3 text-gray-500 font-medium">Bal</th>
               </tr>
@@ -127,7 +160,9 @@ export default function ExamQuestionsClient({
                   </td>
                   <td className="px-3 py-3 text-gray-400">{q.id}</td>
                   <td className="px-3 py-3 text-gray-900 max-w-xs truncate">{q.text}</td>
-                  <td className="px-3 py-3 text-gray-500">M{q.lectureId}: {LECTURE_NAMES[q.lectureId]}</td>
+                  <td className="px-3 py-3 text-gray-500">
+                    {categoryOf(q) === "ISTQB" ? `ISTQB · M${q.lectureId}: ${LECTURE_NAMES[q.lectureId] ?? ""}` : categoryOf(q)}
+                  </td>
                   <td className="px-3 py-3">
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${q.type === "single" ? "bg-blue-50 text-blue-700" : "bg-purple-50 text-purple-700"}`}>
                       {q.type === "single" ? "Tək" : "Çoxlu"}

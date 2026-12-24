@@ -23,17 +23,17 @@ export async function GET() {
 
   // id column: always left EMPTY — importer auto-assigns the next available ID
   // teacher column: optional — accepts teacher email or teacher_id
-  const header = "id,text,type,option_1,option_2,option_3,option_4,option_5,option_6,correct_answers,points,explanation,exam_ids,teacher";
+  const header = "id,text,type,option_1,option_2,option_3,option_4,option_5,option_6,correct_answers,points,explanation,exam_ids,teacher,category";
 
   // Row 1: single-answer question assigned to one exam + optional teacher
-  const row1 = `,"Sual mətni burada yazın","single","Variant A","Variant B","Variant C","Variant D","","","1","5","İzahat burada (istəyə görə)","${firstExamId}","${firstTeacherEmail}"`;
+  const row1 = `,"Sual mətni burada yazın","single","Variant A","Variant B","Variant C","Variant D","","","1","5","İzahat burada (istəyə görə)","${firstExamId}","${firstTeacherEmail}","ISTQB"`;
 
   // Row 2: multiple-answer question, two exams, no teacher
   const twoExams = firstExamId && secondExamId ? `${firstExamId};${secondExamId}` : firstExamId;
-  const row2 = `,"Çoxlu cavablı sual","multiple","Doğru cavab 1","Doğru cavab 2","Yanlış cavab","Yanlış cavab 2","","","1;2","5","","${twoExams}","" `;
+  const row2 = `,"Çoxlu cavablı sual","multiple","Doğru cavab 1","Doğru cavab 2","Yanlış cavab","Yanlış cavab 2","","","1;2","5","","${twoExams}","","Java QA Automation"`;
 
   // Row 3: no exam, no teacher
-  const row3 = `,"İmtahana bağlanmayan sual","single","Variant A","Variant B","Variant C","Variant D","","","3","3","","","" `;
+  const row3 = `,"İmtahana bağlanmayan sual","single","Variant A","Variant B","Variant C","Variant D","","","3","3","","","","" `;
 
   // Reference comments — prefixed with # so the importer skips them
   const examRef = allExams.length > 0
@@ -48,7 +48,9 @@ export async function GET() {
       ].join("\n")
     : "# Hələ müəllim yoxdur";
 
-  const csv = [examRef, teacherRef, header, row1, row2, row3, ""].join("\n");
+  const categoryRef = "# --- KATEQORİYA (category sütunu): məs. ISTQB, Java QA Automation. Boş = ISTQB (yeni sual) və ya dəyişməz (mövcud sual) ---";
+
+  const csv = [examRef, teacherRef, categoryRef, header, row1, row2, row3, ""].join("\n");
 
   // UTF-8 BOM — Excel-də Azərbaycan hərfləri düzgün açılır
   const bom = "﻿";

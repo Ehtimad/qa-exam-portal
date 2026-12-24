@@ -14,7 +14,7 @@ async function requireAdmin() {
 // Supported CSV formats:
 //
 // NEW (current template):
-//   id, text, type, option_1..option_6, correct_answers, points, explanation?, exam_ids?
+//   id, text, type, option_1..option_6, correct_answers, points, explanation?, exam_ids?, teacher?, category?
 //
 // OLD (backwards-compat):
 //   id, lecture_id, text, type, option_1..option_6, correct_answers, difficulty, points, explanation?, exam_id?
@@ -72,8 +72,9 @@ export async function POST(req: NextRequest) {
       // Detect format by position of type column
       const col2 = cols[2]?.toLowerCase();
       const col3 = cols[3]?.toLowerCase();
-      const isOldFormat = (col3 === "single" || col3 === "multiple");
       const isNewFormat = (col2 === "single" || col2 === "multiple");
+      // new format wins: an option text "Single" in column 3 must not switch to the old layout
+      const isOldFormat = !isNewFormat && (col3 === "single" || col3 === "multiple");
 
       if (!isNewFormat && !isOldFormat) {
         errors.push(`Sətir ${lineNum}: format tanınmadı (tip "single" və ya "multiple" olmalıdır)`);
@@ -93,11 +94,12 @@ export async function POST(req: NextRequest) {
         const examIdsRaw = rest[10]?.trim() ?? "";
         const examIds = examIdsRaw ? examIdsRaw.split(";").map((s) => s.trim()).filter(Boolean) : [];
         const teacherRaw = rest[11]?.trim() ?? "";
+        const categoryRaw = rest[12]?.trim() ?? "";
 
         const result = await upsertQuestion({
           idStr, text, type, options, correctRaw, points: parseInt(pointsStr),
           explanation, examIds, lineNum, allIds, nextId, validExamIds,
-          teacherRaw, teacherByEmail, teacherById,
+          teacherRaw, teacherByEmail, teacherById, categoryRaw,
         });
         if (result.error) { errors.push(result.error); continue; }
         if (result.warning) { errors.push(result.warning); }
@@ -115,11 +117,12 @@ export async function POST(req: NextRequest) {
         const examIdsRaw = rest[9]?.trim() ?? "";
         const examIds = examIdsRaw ? examIdsRaw.split(";").map((s) => s.trim()).filter(Boolean) : [];
         const teacherRaw = rest[10]?.trim() ?? "";
+        const categoryRaw = rest[11]?.trim() ?? "";
 
         const result = await upsertQuestion({
           idStr, text, type, options, correctRaw, points: parseInt(pointsStr),
           explanation, examIds, lineNum, allIds, nextId, validExamIds,
-          teacherRaw, teacherByEmail, teacherById,
+          teacherRaw, teacherByEmail, teacherById, categoryRaw,
         });
         if (result.error) { errors.push(result.error); continue; }
         if (result.warning) { errors.push(result.warning); }
@@ -144,8 +147,9 @@ async function upsertQuestion(p: {
   teacherRaw?: string;
   teacherByEmail?: Map<string, string>;
   teacherById?: Set<string>;
+  categoryRaw?: string;
 }): Promise<{ error?: string; warning?: string; wasNew?: boolean; id?: number }> {
-  const { idStr, text, type, options, correctRaw, points, explanation, examIds, lineNum, allIds, nextId, validExamIds, teacherRaw = "", teacherByEmail, teacherById } = p;
+  const { idStr, text, type, options, correctRaw, points, explanation, examIds, lineNum, allIds, nextId, validExamIds, teacherRaw = "", teacherByEmail, teacherById, categoryRaw = "" } = p;
 
   if (!text.trim()) return { error: `Sətir ${lineNum}: sual mətni boşdur` };
   if (!["single", "multiple"].includes(type)) return { error: `Sətir ${lineNum}: type "single" və ya "multiple" olmalıdır` };
@@ -186,6 +190,8 @@ async function upsertQuestion(p: {
     points,
     explanation: explanation?.trim() || null,
     ...(teacherRaw ? { teacherId } : {}),
+    // empty category column: new rows get the default (ISTQB), existing rows keep theirs
+    ...(categoryRaw ? { category: categoryRaw.slice(0, 60) } : {}),
   };
 
   const wasExisting = allIds.some((r) => r.id === id);

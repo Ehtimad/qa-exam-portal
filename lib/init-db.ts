@@ -3,7 +3,21 @@ import bcrypt from "bcryptjs";
 
 let initialized = false;
 
-export async function initDatabase() {
+// Bump this whenever the migrations below change. A database already at this
+// version skips the whole migration list (2 quick queries instead of ~160).
+const INIT_VERSION = "v17-1";
+
+let running: Promise<void> | null = null;
+
+// One run at a time per server instance: concurrent callers share the same run
+// instead of firing parallel ALTER TABLEs that lock the users table.
+export function initDatabase(): Promise<void> {
+  if (initialized) return Promise.resolve();
+  running ??= runInit().finally(() => { running = null; });
+  return running;
+}
+
+async function runInit() {
   if (initialized) return;
 
   const url = process.env.DATABASE_URL;
@@ -13,6 +27,14 @@ export async function initDatabase() {
   // so that failures allow a retry on the next cold start
 
   const sql = rawSql(url);
+
+  await sql`CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`;
+  const [ver] = await sql`SELECT value FROM app_meta WHERE key = 'init_version'`;
+  if (ver?.value === INIT_VERSION) {
+    await syncData(sql);
+    initialized = true;
+    return;
+  }
 
   // ── Core NextAuth tables ─────────────────────────────────────────────
   await sql`
@@ -41,7 +63,6 @@ export async function initDatabase() {
   await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ`;
 
   // Auto-verify only staff accounts (non-students) that predate verification requirement
-  await sql`UPDATE users SET email_verified = created_at WHERE email_verified IS NULL AND role != 'student'`;
 
   await sql`
     CREATE TABLE IF NOT EXISTS accounts (
@@ -178,7 +199,6 @@ export async function initDatabase() {
   await sql`ALTER TABLE questions ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ`;
 
   // Sync is_student flag: non-student roles → false
-  await sql`UPDATE users SET is_student = false WHERE role IN ('admin','manager','reporter','worker','teacher') AND is_student = true`;
 
   await sql`
     CREATE TABLE IF NOT EXISTS materials (
@@ -284,66 +304,14 @@ export async function initDatabase() {
       )`;
   } catch (e) { console.error("[init-db] teacher_form_answers table:", e); }
 
-  // ── Default teacher: assign existing students to Ehtimad İsmayılov ───
-  try {
-    const [teacher] = await sql`
-      SELECT id FROM users
-      WHERE role = 'teacher'
-        AND (name ILIKE '%Ehtimad%' OR email ILIKE '%ehtimad%')
-        AND deleted_at IS NULL
-      LIMIT 1`;
-    if (teacher) {
-      await sql`
-        UPDATE users
-        SET teacher_id = ${teacher.id}
-        WHERE role = 'student'
-          AND teacher_id IS NULL
-          AND deleted_at IS NULL`;
-      console.log("[init-db] Mövcud tələbələr müəllimə bağlandı:", teacher.id);
-    }
-  } catch (e) { console.error("[init-db] default teacher migration:", e); }
-
-  // ── Assign existing NULL teacher_id records to admin ─────────────────
-  try {
-    const [adminUser] = await sql`SELECT id FROM users WHERE role = 'admin' LIMIT 1`;
-    if (adminUser) {
-      await sql`UPDATE questions SET teacher_id = ${adminUser.id} WHERE teacher_id IS NULL`;
-      await sql`UPDATE exams SET teacher_id = ${adminUser.id} WHERE teacher_id IS NULL`;
-      await sql`UPDATE materials SET created_by = ${adminUser.id} WHERE created_by IS NULL`;
-    }
-  } catch (e) { console.error("[init-db] assign null teacher_id to admin:", e); }
-
-  // ── Seed admin ───────────────────────────────────────────────────────
-  const [adminRow] = await sql`SELECT count(*)::int AS c FROM users WHERE role='admin'`;
-  if ((adminRow.c as number) === 0) {
-    const id = crypto.randomUUID();
-    const hash = await bcrypt.hash(process.env.ADMIN_PASSWORD ?? "Admin@123", 12);
-    await sql`
-      INSERT INTO users (id, name, email, password, role, email_verified)
-      VALUES (${id}, ${process.env.ADMIN_NAME ?? "Admin"},
-              ${process.env.ADMIN_EMAIL ?? "admin@exam.local"},
-              ${hash}, 'admin', NOW())`;
-    console.log("[init-db] Admin yaradıldı");
-  }
-
-  // ── Seed groups from existing unique group_name values ───────────────
-  await sql`
-    INSERT INTO groups (id, name, created_at)
-    SELECT gen_random_uuid(), group_name, NOW()
-    FROM (SELECT DISTINCT group_name FROM users WHERE group_name IS NOT NULL) g
-    ON CONFLICT (name) DO NOTHING`;
-
-  // Link existing users to their group_id if not already linked
-  await sql`
-    UPDATE users u
-    SET group_id = g.id
-    FROM groups g
-    WHERE u.group_name = g.name AND u.group_id IS NULL`;
-
   // ── Seed/sync all questions from lib/questions.ts (always upsert) ───
   {
     const { questions: qs } = await import("./questions");
-    for (const q of qs) {
+    // Insert only seed questions that are missing. Existing rows are never
+    // overwritten, so edits made in the admin panel are kept.
+    const existing = await sql`SELECT id FROM questions WHERE id = ANY(${qs.map((q) => q.id)})`;
+    const have = new Set(existing.map((r) => Number(r.id)));
+    for (const q of qs.filter((x) => !have.has(x.id))) {
       await sql`
         INSERT INTO questions (id, lecture_id, text, type, options, correct_answers, difficulty, points)
         VALUES (
@@ -351,14 +319,7 @@ export async function initDatabase() {
           ${JSON.stringify(q.options)}, ${JSON.stringify(q.correctAnswers)},
           ${q.difficulty}, ${q.points}
         )
-        ON CONFLICT (id) DO UPDATE SET
-          lecture_id      = EXCLUDED.lecture_id,
-          text            = EXCLUDED.text,
-          type            = EXCLUDED.type,
-          options         = EXCLUDED.options,
-          correct_answers = EXCLUDED.correct_answers,
-          difficulty      = EXCLUDED.difficulty,
-          points          = EXCLUDED.points`;
+        ON CONFLICT (id) DO NOTHING`;
     }
     console.log(`[init-db] ${qs.length} sual DB-yə yükləndi/yeniləndi`);
 
@@ -444,6 +405,79 @@ export async function initDatabase() {
       PRIMARY KEY (email)
     )`;
 
+  // v17: question categories (ISTQB, Java QA Automation, ...). Old questions are ISTQB.
+  await sql`ALTER TABLE questions ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'ISTQB'`;
+
+  await syncData(sql);
+
+  await sql`
+    INSERT INTO app_meta (key, value) VALUES ('init_version', ${INIT_VERSION})
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
   initialized = true;
   console.log("[init-db] Verilənlər bazası hazırdır");
+}
+
+type Sql = ReturnType<typeof rawSql>;
+
+// Data fixes that must keep running on every cold start (cheap, idempotent).
+// Schema migrations above them are skipped once the database is at INIT_VERSION.
+async function syncData(sql: Sql) {
+  await sql`UPDATE users SET email_verified = created_at WHERE email_verified IS NULL AND role != 'student'`;
+  await sql`UPDATE users SET is_student = false WHERE role IN ('admin','manager','reporter','worker','teacher') AND is_student = true`;
+
+  // ── Default teacher: assign existing students to Ehtimad İsmayılov ───
+  try {
+    const [teacher] = await sql`
+      SELECT id FROM users
+      WHERE role = 'teacher'
+        AND (name ILIKE '%Ehtimad%' OR email ILIKE '%ehtimad%')
+        AND deleted_at IS NULL
+      LIMIT 1`;
+    if (teacher) {
+      await sql`
+        UPDATE users
+        SET teacher_id = ${teacher.id}
+        WHERE role = 'student'
+          AND teacher_id IS NULL
+          AND deleted_at IS NULL`;
+      console.log("[init-db] Mövcud tələbələr müəllimə bağlandı:", teacher.id);
+    }
+  } catch (e) { console.error("[init-db] default teacher migration:", e); }
+
+  // ── Assign existing NULL teacher_id records to admin ─────────────────
+  try {
+    const [adminUser] = await sql`SELECT id FROM users WHERE role = 'admin' LIMIT 1`;
+    if (adminUser) {
+      await sql`UPDATE questions SET teacher_id = ${adminUser.id} WHERE teacher_id IS NULL`;
+      await sql`UPDATE exams SET teacher_id = ${adminUser.id} WHERE teacher_id IS NULL`;
+      await sql`UPDATE materials SET created_by = ${adminUser.id} WHERE created_by IS NULL`;
+    }
+  } catch (e) { console.error("[init-db] assign null teacher_id to admin:", e); }
+
+  // ── Seed admin ───────────────────────────────────────────────────────
+  const [adminRow] = await sql`SELECT count(*)::int AS c FROM users WHERE role='admin'`;
+  if ((adminRow.c as number) === 0) {
+    const id = crypto.randomUUID();
+    const hash = await bcrypt.hash(process.env.ADMIN_PASSWORD ?? "Admin@123", 12);
+    await sql`
+      INSERT INTO users (id, name, email, password, role, email_verified)
+      VALUES (${id}, ${process.env.ADMIN_NAME ?? "Admin"},
+              ${process.env.ADMIN_EMAIL ?? "admin@exam.local"},
+              ${hash}, 'admin', NOW())`;
+    console.log("[init-db] Admin yaradıldı");
+  }
+
+  // ── Seed groups from existing unique group_name values ───────────────
+  await sql`
+    INSERT INTO groups (id, name, created_at)
+    SELECT gen_random_uuid(), group_name, NOW()
+    FROM (SELECT DISTINCT group_name FROM users WHERE group_name IS NOT NULL) g
+    ON CONFLICT (name) DO NOTHING`;
+
+  // Link existing users to their group_id if not already linked
+  await sql`
+    UPDATE users u
+    SET group_id = g.id
+    FROM groups g
+    WHERE u.group_name = g.name AND u.group_id IS NULL`;
 }

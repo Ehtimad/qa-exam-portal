@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { questions, users } from "@/lib/schema";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, isNull } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import QuestionsClient from "./QuestionsClient";
 import { canManageQuestions } from "@/lib/rbac";
@@ -12,7 +12,8 @@ export default async function AdminQuestionsPage() {
 
   const isAdmin = session.user.role !== "teacher";
 
-  const all = await db.select().from(questions).orderBy(asc(questions.lectureId), asc(questions.id));
+  // Soft-deleted questions stay in the database but are not listed
+  const all = await db.select().from(questions).where(isNull(questions.deletedAt)).orderBy(asc(questions.lectureId), asc(questions.id));
   const parsed = all.map((q) => ({
     ...q,
     options: JSON.parse(q.options) as string[],

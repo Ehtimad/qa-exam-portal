@@ -1,12 +1,20 @@
-# QA Exam Portal — Tam Sənədləşmə (v16)
+# QA Exam Portal — Tam Sənədləşmə (v17)
 
 > **Canlı:** https://exam-portal-nine-azure.vercel.app  
 > **Repo:** GitHub — Ehtimad/qa-exam-portal  
-> **Son versiya:** v16 — Fərdi icazəli imtahanlar (açıq + kod sualları, qismən bal, səviyyə, email)
+> **Son versiya:** v17 — Sual kateqoriyaları, sürətli DB init, imtahan növü seçimi sadələşdi
 
 ---
 
 ## Changelog
+
+### v17 (2026-12-24) — Sual kateqoriyaları və sürətli DB init
+- **Sual kateqoriyası:** `questions.category` (default `ISTQB`). Suallar səhifəsində kateqoriya düymələri (filtr), cədvəldə sütun, formada sahə (siyahıdan seç və ya yeni yaz), toplu «Kateqoriya Dəyiş» (`POST /api/admin/questions/bulk-category`). CSV şablonunda son sütun `category` (boş = yeni sualda ISTQB, mövcud sualda dəyişməz). İmtahanın sual seçimi səhifəsində kateqoriya filtri.
+- **Silinmiş suallar** (soft delete) Suallar siyahısında artıq görünmür.
+- **initDatabase:** `app_meta.init_version` qeydi. Baza `INIT_VERSION`-dadırsa miqrasiyalar atlanır (2 sorğu), yalnız kiçik məlumat sinxronu (`syncData`) işləyir. Miqrasiya dəyişəndə `INIT_VERSION`-u artırın. Paralel çağırışlar bir icranı paylaşır. Seed suallar artıq hər dəfə üzərinə yazılmır: yalnız çatışmayanlar əlavə olunur, admin düzəlişləri qalır.
+- **İstifadəçilər səhifəsi:** baza xətası olarsa admin əsl xəta mətnini görür (əvvəl «yenilənir» yazırdı), server log-una `[admin/users]` yazılır.
+- **Yeni imtahan formasında «İmtahan tipi» yoxdur:** imtahan həmişə klassik yaranır. Boş və başlanmamış klassik imtahanın Suallar səhifəsində «Açıq suallı imtahana çevir» düyməsi var (`POST /api/admin/gexam/[id]/convert`): növ `graded` olur, qrup silinir, imtahan deaktiv olur. Sual bazasının «İmtahana əlavə et» siyahısında açıq suallı imtahanlar göstərilmir.
+- **CSV idxal:** yeni format üstündür. Variant mətni «Single» olan sual artıq köhnə format kimi səhv tanınmır.
 
 ### v16 (2026-12-24) — Fərdi icazəli imtahanlar («graded»)
 Köhnə ISTQB axını (`/exam`, `exams.kind = 'classic'`) olduğu kimi qalır. Yeni növ ayrıca işləyir.

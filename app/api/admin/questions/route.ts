@@ -23,6 +23,7 @@ const questionSchema = z.object({
   points: z.number().int().min(1),
   imageUrl: z.string().url().optional().nullable(),
   explanation: z.string().optional().nullable(),
+  category: z.string().trim().min(1).max(60).optional(),
 });
 
 export async function GET() {
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
   const parsed = questionSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Məlumatlar düzgün deyil", details: parsed.error.flatten() }, { status: 400 });
 
-  const { id, lectureId, text, type, options, correctAnswers, difficulty, points, imageUrl, explanation } = parsed.data;
+  const { id, lectureId, text, type, options, correctAnswers, difficulty, points, imageUrl, explanation, category } = parsed.data;
   const isTeacher = session.user.role === "teacher";
 
   let newId = id;
@@ -73,6 +74,7 @@ export async function POST(req: NextRequest) {
     imageUrl: imageUrl ?? null,
     explanation: explanation ?? null,
     teacherId: isTeacher ? session.user.id : null,
+    category: category ?? "ISTQB",
   }).returning();
 
   revalidatePath("/admin/questions");
