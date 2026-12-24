@@ -92,7 +92,7 @@ const RULES: Rule[] = [
     ],
   } },
   { show: canAssignRoles, section: {
-    id: "roles", title: "Rollar, icazələr və keçid faizi", where: "Panel → Rollar",
+    id: "roles", title: "Rollar, icazələr və keçid faizi", where: "Panel → İstifadəçilər → Rollar",
     steps: [
       "Cədvəldə hər rol üçün nəyi edə biləcəyini işarələyin və «Saxla» basın. Dəyişiklik bir neçə saniyəyə hamı üçün qüvvəyə minir.",
       "Admin həmişə hər şeyi edə bilər: bu sütun dəyişdirilmir.",
@@ -126,7 +126,7 @@ const RULES: Rule[] = [
     ],
   } },
   { show: canManageQuestions, section: {
-    id: "questions", title: "Suallar", where: "Panel → Suallar",
+    id: "questions", title: "Suallar", where: "Panel → İmtahan → Suallar",
     steps: [
       "«+ Sual əlavə et»: mətn, növ (tək / çox cavab), variantlar, düzgün cavab(lar), bal, kateqoriya.",
       "İzahat: imtahandan sonra tələbəyə göstərilən qısa izah. Sonuna «(Mühazirə N)» yazın ki, tələbə dərsə baxsın.",
@@ -135,14 +135,14 @@ const RULES: Rule[] = [
     ],
   } },
   { show: canUploadQuestions, section: {
-    id: "csv", title: "Sualları CSV ilə yükləmək", where: "Panel → Suallar → CSV İdxal",
+    id: "csv", title: "Sualları CSV ilə yükləmək", where: "Panel → İmtahan → Suallar → CSV İdxal",
     steps: [
       "«CSV Şablon» ilə nümunə faylı yükləyin, sualları ona doldurun.",
       "«CSV İdxal» ilə faylı seçin. Mətni eyni olan sual yenilənir, yeni sual əlavə olunur: dublikat yaranmır.",
     ],
   } },
   { show: canManageExams, section: {
-    id: "exam-create", title: "İmtahan yaratmaq", where: "Panel → İmtahanlar → + İmtahan əlavə et",
+    id: "exam-create", title: "İmtahan yaratmaq", where: "Panel → İmtahan → İmtahanlar → + İmtahan əlavə et",
     steps: [
       "Başlıq yazın və qrup seçin (boş = bütün qruplar).",
       "«Suallar hansı qrupdan götürülsün» siyahısından ISTQB, Automation və s. seçin, seçilən qrupun bütün sualları imtahana düşür. Tək-tək sual üçün siyahıdakı «Suallar» düyməsindən istifadə edin.",
@@ -169,31 +169,31 @@ const RULES: Rule[] = [
     steps: ["«Excel Export» və «PDF Export» bütün nəticələri bir fayla çıxarır."],
   } },
   { show: canViewAnalytics, section: {
-    id: "analytics", title: "Analitika", where: "Panel → Analitika",
+    id: "analytics", title: "Analitika", where: "Panel → Nəticələr → Analitika",
     steps: ["İstifadəçi statistikası, aktiv və online istifadəçilər, son 30 günün fəaliyyəti."],
   } },
   { show: canManageGroups, section: {
-    id: "groups", title: "Qruplar", where: "Panel → Qruplar",
+    id: "groups", title: "Qruplar", where: "Panel → İstifadəçilər → Qruplar",
     steps: ["Yeni qrup yaradın, adını dəyişin, hər qrupda neçə tələbə olduğuna baxın."],
   } },
   { show: canManageMaterials, section: {
-    id: "materials", title: "Materiallar", where: "Panel → Materiallar",
+    id: "materials", title: "Materiallar", where: "Panel → Məzmun → Materiallar",
     steps: ["Material əlavə edin, qrup seçin (boş = hamı) və göstərilmə tarixlərini qoyun."],
   } },
   { show: canSendNotifications, section: {
-    id: "notify", title: "Bildirişlər", where: "Panel → Bildirişlər",
+    id: "notify", title: "Bildirişlər", where: "Panel → Məzmun → Bildirişlər",
     steps: ["Bildirişi hamıya, bir qrupa və ya bir istifadəçiyə göndərin. Tələbə onu 🔔 işarəsində görür."],
   } },
   { show: canManageAds, section: {
-    id: "ads", title: "Elanlar", where: "Panel → Elanlar",
+    id: "ads", title: "Elanlar", where: "Panel → Məzmun → Elanlar",
     steps: ["Kabinetin yuxarısında görünən elanı yaradın, hədəf rolu seçin, aktiv/deaktiv edin."],
   } },
   { show: canManageForms, section: {
-    id: "forms", title: "Sorğular", where: "Panel → Sorğular",
+    id: "forms", title: "Sorğular", where: "Panel → Rəy → Sorğular",
     steps: ["Tək seçimli, çox seçimli və ya açıq suallı sorğu yaradın. Cavablara burada baxın."],
   } },
   { show: (r) => isStaff(r) && canGiveFeedback(r), section: {
-    id: "feedback", title: "Rəylər", where: "Panel → Rəylər",
+    id: "feedback", title: "Rəylər", where: "Panel → Rəy → Rəylər",
     steps: ["Tələbələrin rəyləri və orta qiymət burada görünür."],
   } },
   { show: (r) => isStaff(r), section: {

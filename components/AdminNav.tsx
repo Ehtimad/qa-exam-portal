@@ -14,26 +14,38 @@ export default async function AdminNav({ current }: { current?: string }) {
   if (!session) return null;
   const role = session.user.role;
 
-  const links: { key: string; href: string; label: string; show: boolean }[] = [
-    { key: "dashboard",     href: "/admin",                label: "Dashboard",     show: true },
-    { key: "users",         href: "/admin/users",          label: "İstifadəçilər", show: canViewStudents(role) },
-    { key: "results",       href: "/admin/results",        label: "Nəticələr",     show: canViewResults(role) },
-    { key: "questions",     href: "/admin/questions",      label: "Suallar",       show: canManageQuestions(role) },
-    { key: "exams",         href: "/admin/exams",          label: "İmtahanlar",    show: canManageExams(role) },
-    { key: "analytics",     href: "/admin/analytics",      label: "Analitika",     show: canViewAnalytics(role) },
-    { key: "groups",        href: "/admin/groups",         label: "Qruplar",       show: canManageGroups(role) },
-    { key: "materials",     href: "/admin/materials",      label: "Materiallar",   show: canManageMaterials(role) },
-    { key: "notifications", href: "/admin/notifications",  label: "Bildirişlər",   show: canSendNotifications(role) },
-    { key: "ads",           href: "/admin/advertisements", label: "Elanlar",       show: canManageAds(role) },
-    { key: "online",        href: "/admin/online",         label: "Online",        show: canManageUsers(role) },
-    { key: "activity",      href: "/admin/activity",       label: "Fəaliyyət",     show: canManageUsers(role) },
-    { key: "feedback",      href: "/admin/feedback",       label: "Rəylər",        show: canGiveFeedback(role) },
-    { key: "teacher-forms", href: "/admin/teacher-forms",  label: "Sorğular",      show: canManageForms(role) },
-    { key: "roles",         href: "/admin/roles",          label: "Rollar",        show: canAssignRoles(role) },
+  // Related sections share one menu, so the row stays short.
+  const groups: { label: string; links: { href: string; label: string; show: boolean }[] }[] = [
+    { label: "Dashboard", links: [
+      { href: "/admin",                label: "Dashboard",     show: true },
+    ] },
+    { label: "İstifadəçilər", links: [
+      { href: "/admin/users",          label: "İstifadəçilər", show: canViewStudents(role) },
+      { href: "/admin/groups",         label: "Qruplar",       show: canManageGroups(role) },
+      { href: "/admin/online",         label: "Online",        show: canManageUsers(role) },
+      { href: "/admin/activity",       label: "Fəaliyyət",     show: canManageUsers(role) },
+      { href: "/admin/roles",          label: "Rollar",        show: canAssignRoles(role) },
+    ] },
+    { label: "İmtahan", links: [
+      { href: "/admin/exams",          label: "İmtahanlar",    show: canManageExams(role) },
+      { href: "/admin/questions",      label: "Suallar",       show: canManageQuestions(role) },
+    ] },
+    { label: "Nəticələr", links: [
+      { href: "/admin/results",        label: "Nəticələr",     show: canViewResults(role) },
+      { href: "/admin/analytics",      label: "Analitika",     show: canViewAnalytics(role) },
+    ] },
+    { label: "Məzmun", links: [
+      { href: "/admin/materials",      label: "Materiallar",   show: canManageMaterials(role) },
+      { href: "/admin/notifications",  label: "Bildirişlər",   show: canSendNotifications(role) },
+      { href: "/admin/advertisements", label: "Elanlar",       show: canManageAds(role) },
+    ] },
+    { label: "Rəy", links: [
+      { href: "/admin/feedback",       label: "Rəylər",        show: canGiveFeedback(role) },
+      { href: "/admin/teacher-forms",  label: "Sorğular",      show: canManageForms(role) },
+    ] },
   ];
 
-  // Two rows: title + messages + sign-out on top, the sections as one row of tabs
-  // underneath (it scrolls sideways when the screen is narrow instead of wrapping).
+  // Two rows: title + messages + sign-out on top, the section menus underneath.
   return (
     <nav className="bg-white border-b border-gray-200">
       <div className="max-w-6xl mx-auto px-4">
@@ -53,7 +65,7 @@ export default async function AdminNav({ current }: { current?: string }) {
             </form>
           </div>
         </div>
-        <AdminTabs links={links.filter((l) => l.show).map(({ href, label }) => ({ href, label }))} />
+        <AdminTabs groups={groups.map((g) => ({ label: g.label, links: g.links.filter((l) => l.show).map(({ href, label }) => ({ href, label })) }))} />
       </div>
     </nav>
   );
