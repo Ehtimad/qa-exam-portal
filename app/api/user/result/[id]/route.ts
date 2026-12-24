@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { examAttempts, questions } from "@/lib/schema";
-import { and, eq, inArray } from "drizzle-orm";
+import { questions } from "@/lib/schema";
+import { inArray } from "drizzle-orm";
+import { getAttemptForPdf } from "@/lib/attempt-access";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -12,13 +13,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const { id } = await params;
 
-  const [attempt] = await db
-    .select()
-    .from(examAttempts)
-    .where(and(eq(examAttempts.id, id), eq(examAttempts.userId, session.user.id)))
-    .limit(1);
-
-  if (!attempt) return NextResponse.json({ error: "Tapılmadı" }, { status: 404 });
+  const found = await getAttemptForPdf(id, session);
+  if (!found) return NextResponse.json({ error: "Tapılmadı" }, { status: 404 });
+  const { attempt, studentName } = found;
 
   const questionOrder: number[] = attempt.questionOrder ? JSON.parse(attempt.questionOrder) : [];
   const optionOrders: Record<string, number[]> = attempt.optionOrders ? JSON.parse(attempt.optionOrders) : {};
@@ -51,7 +48,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   let y = 36;
 
   const summaryData = [
-    ["Ad Soyad:", session.user.name ?? "–"],
+    ["Ad Soyad:", studentName ?? "–"],
     ["Bal:", `${attempt.score} / ${attempt.maxScore}`],
     ["Faiz:", `${pct}%`],
     ["Düzgün cavablar:", `${attempt.correctAnswers} / ${attempt.totalQuestions}`],

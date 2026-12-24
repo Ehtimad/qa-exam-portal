@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { examAttempts, users } from "@/lib/schema";
-import { and, eq } from "drizzle-orm";
+import { getAttemptForPdf } from "@/lib/attempt-access";
 import { jsPDF } from "jspdf";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -11,23 +9,17 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const { id } = await params;
 
-  const [attempt] = await db
-    .select()
-    .from(examAttempts)
-    .where(and(eq(examAttempts.id, id), eq(examAttempts.userId, session.user.id)))
-    .limit(1);
-
-  if (!attempt) return NextResponse.json({ error: "Tapılmadı" }, { status: 404 });
+  const found = await getAttemptForPdf(id, session);
+  if (!found) return NextResponse.json({ error: "Tapılmadı" }, { status: 404 });
+  const { attempt } = found;
 
   const pct = Math.round((attempt.score / attempt.maxScore) * 100);
   if (pct < 70) {
     return NextResponse.json({ error: "Sertifikat yalnız keçən tələbələrə verilir (≥70%)" }, { status: 403 });
   }
 
-  const [user] = await db.select({ name: users.name, groupName: users.groupName })
-    .from(users).where(eq(users.id, session.user.id)).limit(1);
-
-  const studentName = user?.name ?? session.user.name ?? "Tələbə";
+  // the student's own name, also when staff downloads it
+  const studentName = found.studentName ?? "Tələbə";
   const completedDate = new Date(attempt.completedAt).toLocaleDateString("az-AZ", {
     year: "numeric", month: "long", day: "numeric",
   });
@@ -94,8 +86,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   doc.text(`Tarix: ${completedDate}`, W / 2 - 40, 136, { align: "center" });
   doc.text(`Bal: ${attempt.score} / ${attempt.maxScore}`, W / 2 + 40, 136, { align: "center" });
 
-  if (user?.groupName) {
-    doc.text(`Qrup: ${user.groupName}`, W / 2, 143, { align: "center" });
+  if (found.groupName) {
+    doc.text(`Qrup: ${found.groupName}`, W / 2, 143, { align: "center" });
   }
 
   // Footer
