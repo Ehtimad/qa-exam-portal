@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { examSessions, examAttempts } from "@/lib/schema";
+import { examSessions, users } from "@/lib/schema";
 import { eq, and } from "drizzle-orm";
-import { buildClassicSession } from "@/lib/exam-start";
+import { startOrResumeClassic } from "@/lib/exam-start";
 import { logActivity } from "@/lib/activity";
 
 export async function GET() {
@@ -29,60 +29,32 @@ export async function GET() {
   });
 }
 
-export async function POST(_req: NextRequest) {
+export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const userId = session.user.id;
+  const body = await req.json().catch(() => ({}));
+  const examId = typeof body?.examId === "string" ? body.examId : null;
+  const [userRow] = await db.select({ groupId: users.groupId }).from(users).where(eq(users.id, session.user.id)).limit(1);
 
-  // Block if already has a submitted attempt
-  const [attempt] = await db
-    .select({ id: examAttempts.id })
-    .from(examAttempts)
-    .where(eq(examAttempts.userId, userId))
-    .limit(1);
+  const started = await startOrResumeClassic({ id: session.user.id, groupId: userRow?.groupId ?? null }, examId);
+  if (!started.ok) return NextResponse.json({ error: started.error }, { status: started.status });
 
-  if (attempt) return NextResponse.json({ error: "Siz artıq imtahanda iştirak etmisiniz" }, { status: 409 });
-
-  // Abandon any stale in-progress session
-  await db
-    .update(examSessions)
-    .set({ status: "abandoned" })
-    .where(and(eq(examSessions.userId, userId), eq(examSessions.status, "in_progress")));
-
-  const groupId = session.user.groupId ?? null;
-  const { examId, questionOrder, optionOrders } = await buildClassicSession(groupId);
-
-  if (questionOrder.length === 0) {
-    return NextResponse.json({ error: "İmtahan üçün sual tapılmadı" }, { status: 404 });
+  const s = started.session;
+  if (!started.resumed) {
+    await logActivity({
+      actorId: session.user.id, actorEmail: session.user.email, action: "exam.start",
+      targetType: "exam", targetId: s.examId ?? undefined,
+      details: { questionCount: (JSON.parse(s.questionOrder) as number[]).length },
+    });
   }
-
-  const [newSession] = await db.insert(examSessions).values({
-    id: crypto.randomUUID(),
-    userId,
-    examId,
-    questionOrder: JSON.stringify(questionOrder),
-    optionOrders: JSON.stringify(optionOrders),
-    answers: "{}",
-    tabSwitches: 0,
-    status: "in_progress",
-  }).returning();
-
-  await logActivity({
-    actorId:    userId,
-    actorEmail: session.user.email,
-    action:     "exam.start",
-    targetType: "exam",
-    targetId:   examId ?? undefined,
-    details:    { questionCount: questionOrder.length },
-  });
 
   return NextResponse.json({
     session: {
-      ...newSession,
-      questionOrder,
-      optionOrders,
-      answers: {},
+      ...s,
+      questionOrder: JSON.parse(s.questionOrder),
+      optionOrders: JSON.parse(s.optionOrders),
+      answers: JSON.parse(s.answers),
     },
-  }, { status: 201 });
+  }, { status: started.resumed ? 200 : 201 });
 }

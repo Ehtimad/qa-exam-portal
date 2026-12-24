@@ -1,8 +1,9 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { examAttempts, examSessions, examQuestions, questions, users } from "@/lib/schema";
-import { eq, desc, and, isNull } from "drizzle-orm";
-import { findActiveClassicExam } from "@/lib/exam-start";
+import { examAttempts, examSessions, examQuestions, exams, questions, users } from "@/lib/schema";
+import { eq, desc, and, isNull, inArray } from "drizzle-orm";
+import { listClassicExamsForGroup, examWindowState } from "@/lib/exam-start";
+import { fmtDateTime } from "@/lib/format";
 import { countGroups, EXAM_MAX_SCORE } from "@/lib/exam-pick";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -13,22 +14,56 @@ import AdsBanner from "@/components/AdsBanner";
 import NotificationBell from "@/components/NotificationBell";
 import NavBadges from "@/components/NavBadges";
 
-async function getActiveExamInfo(groupId: string | null) {
+type ExamCard = {
+  id: string; title: string; questionCount: number; timeLimitMinutes: number | null;
+  startsAt: Date | null; endsAt: Date | null;
+  state: "open" | "not_started" | "ended"; attemptId: string | null; inProgress: boolean;
+};
+
+function rank(c: ExamCard): number {
+  if (c.inProgress) return 0;
+  if (c.attemptId) return 3;
+  if (c.state === "open") return 1;
+  return 2;
+}
+
+/** Every active exam of the student's group with its status for this student. */
+async function getExamCards(userId: string, groupId: string | null, activeExamId: string | null): Promise<ExamCard[]> {
   try {
-    const exam = await findActiveClassicExam(groupId);
-    if (!exam) return null;
-    const rows = await db.select({ id: questions.id, similarGroup: questions.similarGroup })
+    const list = await listClassicExamsForGroup(groupId);
+    if (list.length === 0) return [];
+    const ids = list.map((e) => e.id);
+    const rows = await db.select({ examId: examQuestions.examId, id: questions.id, similarGroup: questions.similarGroup })
       .from(examQuestions)
       .innerJoin(questions, eq(examQuestions.questionId, questions.id))
-      .where(and(eq(examQuestions.examId, exam.id), isNull(questions.deletedAt)));
-    const count = exam.questionCount ? Math.min(exam.questionCount, countGroups(rows)) : rows.length;
-    return { title: exam.title, questionCount: count, timeLimitMinutes: exam.timeLimitMinutes };
+      .where(and(inArray(examQuestions.examId, ids), isNull(questions.deletedAt)));
+    const mine = await db.select({ id: examAttempts.id, examId: examAttempts.examId, completedAt: examAttempts.completedAt })
+      .from(examAttempts).where(eq(examAttempts.userId, userId));
+    // an old attempt without exam_id counts for the exams that existed when it was handed in
+    const attemptFor = (e: { id: string; createdAt: Date }) =>
+      mine.find((m) => m.examId === e.id)?.id
+      ?? mine.find((m) => !m.examId && e.createdAt <= m.completedAt)?.id
+      ?? null;
+    return list.map((e) => {
+      const pool = rows.filter((r) => r.examId === e.id);
+      return {
+        id: e.id, title: e.title, timeLimitMinutes: e.timeLimitMinutes, startsAt: e.startsAt, endsAt: e.endsAt,
+        questionCount: e.questionCount ? Math.min(e.questionCount, countGroups(pool)) : pool.length,
+        state: examWindowState(e),
+        attemptId: attemptFor(e),
+        inProgress: activeExamId === e.id,
+      };
+    })
+      // ended exams the student never took are not worth showing
+      .filter((c) => !(c.state === "ended" && !c.attemptId && !c.inProgress))
+      // what can be done now first: unfinished, open and not taken, then upcoming, then taken
+      .sort((x, y) => rank(x) - rank(y));
   } catch {
-    return null;
+    return [];
   }
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const session = await auth();
   if (!session) redirect("/auth/signin");
 
@@ -42,13 +77,21 @@ export default async function DashboardPage() {
     .orderBy(desc(examAttempts.completedAt))
     .limit(10);
 
+  const { error: startError } = await searchParams;
+
   const [activeSession] = await db
-    .select({ id: examSessions.id })
+    .select({ id: examSessions.id, examId: examSessions.examId })
     .from(examSessions)
     .where(and(eq(examSessions.userId, session.user.id), eq(examSessions.status, "in_progress")))
     .limit(1);
 
-  const examInfo = await getActiveExamInfo(groupId);
+  const examCards = await getExamCards(session.user.id, groupId, activeSession?.examId ?? null);
+  const examTitles = new Map(examCards.map((c) => [c.id, c.title]));
+  const attemptExamIds = attempts.map((a) => a.examId).filter((x): x is string => !!x && !examTitles.has(x));
+  if (attemptExamIds.length > 0) {
+    const more = await db.select({ id: exams.id, title: exams.title }).from(exams).where(inArray(exams.id, attemptExamIds));
+    for (const e of more) examTitles.set(e.id, e.title);
+  }
 
   const hasAttempt = attempts.length > 0;
   // percentages: older attempts are out of 500 or the raw total, newer ones out of 100
@@ -80,36 +123,56 @@ export default async function DashboardPage() {
           </div>
         </div>
 
-        <div className="card mb-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-lg font-semibold text-gray-900">{examInfo?.title ?? "İmtahan"}</h2>
-              <p className="text-gray-500 text-sm mt-1">
-                {examInfo ? `${examInfo.questionCount} sual · ` : ""}
-                {examInfo?.timeLimitMinutes ? `${examInfo.timeLimitMinutes} dəq · ` : ""}
-                Maksimum {EXAM_MAX_SCORE} bal
-              </p>
+        {startError && (
+          <div className="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-800">{startError}</div>
+        )}
+
+        <h2 className="text-lg font-semibold text-gray-900 mb-3">İmtahanlar</h2>
+        {examCards.length === 0 && (
+          <div className="card mb-8 text-sm text-gray-500 text-center">Hazırda sizin üçün aktiv imtahan yoxdur</div>
+        )}
+        <div className="space-y-3 mb-8">
+          {examCards.map((c) => (
+            <div key={c.id} className="card">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <h3 className="text-lg font-semibold text-gray-900">{c.title}</h3>
+                  <p className="text-gray-500 text-sm mt-1">
+                    {c.questionCount} sual
+                    {c.timeLimitMinutes ? ` · ${c.timeLimitMinutes} dəq` : ""}
+                    {` · Maksimum ${EXAM_MAX_SCORE} bal`}
+                  </p>
+                  {(c.startsAt || c.endsAt) && (
+                    <p className="text-gray-400 text-xs mt-1">
+                      {c.startsAt ? `Başlama: ${fmtDateTime(c.startsAt)}` : ""}
+                      {c.startsAt && c.endsAt ? " · " : ""}
+                      {c.endsAt ? `Bitmə: ${fmtDateTime(c.endsAt)}` : ""}
+                    </p>
+                  )}
+                </div>
+                {c.inProgress ? (
+                  <div className="sm:text-right">
+                    <Link href={`/exam?id=${c.id}`} className="btn-primary bg-amber-600 hover:bg-amber-700 inline-block text-center">Davam et →</Link>
+                    <p className="text-xs text-amber-600 mt-1">Yarımçıq imtahan</p>
+                  </div>
+                ) : c.attemptId ? (
+                  <div className="sm:text-right">
+                    <Link href={`/dashboard/results/${c.attemptId}`} className="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200">
+                      İştirak etdiniz · nəticə →
+                    </Link>
+                  </div>
+                ) : c.state === "not_started" ? (
+                  <span className="text-sm text-gray-500 sm:text-right">Hələ başlamayıb</span>
+                ) : c.state === "ended" ? (
+                  <span className="text-sm text-gray-500 sm:text-right">Vaxtı bitib</span>
+                ) : activeSession ? (
+                  <span className="text-xs text-gray-500 sm:text-right sm:max-w-[12rem]">Əvvəlcə yarımçıq imtahanı bitirin</span>
+                ) : (
+                  <Link href={`/exam?id=${c.id}`} className="btn-primary text-center">İmtahana başla →</Link>
+                )}
+              </div>
             </div>
-            {hasAttempt ? (
-              <div className="sm:text-right">
-                <span className="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-500">
-                  İştirak etdiniz
-                </span>
-                <p className="text-xs text-gray-400 mt-1">Yenidən iştirak mümkün deyil</p>
-              </div>
-            ) : hasActiveSession ? (
-              <div className="sm:text-right">
-                <Link href="/exam" className="btn-primary bg-amber-600 hover:bg-amber-700">
-                  Davam et →
-                </Link>
-                <p className="text-xs text-amber-600 mt-1">Yarımçıq imtahan var</p>
-              </div>
-            ) : (
-              <Link href="/exam" className="btn-primary text-center">
-                İmtahana başla →
-              </Link>
-            )}
-          </div>
+          ))}
         </div>
 
         <div className="card">
@@ -121,6 +184,7 @@ export default async function DashboardPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-gray-100">
+                    <th className="text-left py-2 text-gray-500 font-medium">İmtahan</th>
                     <th className="text-left py-2 text-gray-500 font-medium">Tarix</th>
                     <th className="text-right py-2 text-gray-500 font-medium">Bal</th>
                     <th className="text-right py-2 text-gray-500 font-medium">Faiz</th>
@@ -133,13 +197,12 @@ export default async function DashboardPage() {
                   {attempts.map((attempt) => {
                     const pct = Math.round((attempt.score / attempt.maxScore) * 100);
                     const dur = attempt.duration
-                      ? `${Math.floor(attempt.duration / 60)}d ${attempt.duration % 60}s`
+                      ? `${Math.floor(attempt.duration / 60)} dəq ${attempt.duration % 60} san`
                       : "–";
                     return (
                       <tr key={attempt.id} className="border-b border-gray-50 hover:bg-gray-50">
-                        <td className="py-3 text-gray-600">
-                          {new Date(attempt.completedAt).toLocaleString("az-AZ")}
-                        </td>
+                        <td className="py-3 pr-3 text-gray-900">{(attempt.examId && examTitles.get(attempt.examId)) || "İmtahan"}</td>
+                        <td className="py-3 text-gray-600 whitespace-nowrap">{fmtDateTime(attempt.completedAt)}</td>
                         <td className="py-3 text-right font-semibold text-blue-600">
                           {attempt.score}/{attempt.maxScore}
                         </td>

@@ -2,65 +2,33 @@ import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import ExamClient from "./ExamClient";
 import { db } from "@/lib/db";
-import { examAttempts, examSessions, exams, questions } from "@/lib/schema";
-import { and, eq, inArray } from "drizzle-orm";
-import { buildClassicSession } from "@/lib/exam-start";
+import { questions, users } from "@/lib/schema";
+import { eq, inArray } from "drizzle-orm";
+import { startOrResumeClassic } from "@/lib/exam-start";
+import { logActivity } from "@/lib/activity";
 import { scaledPoints } from "@/lib/exam-pick";
 
-export default async function ExamPage() {
+export default async function ExamPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const session = await auth();
   if (!session) redirect("/auth/signin");
 
-  const userId = session.user.id;
+  const { id: examId } = await searchParams;
+  // the group from the database: the one in the login token can be out of date
+  const [userRow] = await db.select({ groupId: users.groupId }).from(users).where(eq(users.id, session.user.id)).limit(1);
 
-  // Block if already submitted
-  const [attempt] = await db
-    .select({ id: examAttempts.id })
-    .from(examAttempts)
-    .where(eq(examAttempts.userId, userId))
-    .limit(1);
+  const started = await startOrResumeClassic({ id: session.user.id, groupId: userRow?.groupId ?? null }, examId);
+  if (!started.ok) redirect(`/dashboard?error=${encodeURIComponent(started.error)}`);
 
-  if (attempt) redirect("/dashboard");
+  const examSession = started.session;
+  const timeLimitMinutes = started.exam?.timeLimitMinutes ?? null;
+  const examTitle = started.exam?.title ?? null;
 
-  // Look for active in-progress session
-  let examSession = await db
-    .select()
-    .from(examSessions)
-    .where(and(eq(examSessions.userId, userId), eq(examSessions.status, "in_progress")))
-    .then((rows) => rows[0] ?? null);
-
-  let timeLimitMinutes: number | null = null;
-  let examTitle: string | null = null;
-
-  if (!examSession) {
-    const groupId = session.user.groupId ?? null;
-    const built = await buildClassicSession(groupId);
-    if (built.questionOrder.length === 0) {
-      redirect("/dashboard?error=no_exam");
-    }
-    const { examId, questionOrder, optionOrders } = built;
-    timeLimitMinutes = built.exam?.timeLimitMinutes ?? null;
-    examTitle = built.exam?.title ?? null;
-
-    const [newSession] = await db.insert(examSessions).values({
-      id: crypto.randomUUID(),
-      userId,
-      examId,
-      questionOrder: JSON.stringify(questionOrder),
-      optionOrders: JSON.stringify(optionOrders),
-      answers: "{}",
-      tabSwitches: 0,
-      status: "in_progress",
-    }).returning();
-
-    examSession = newSession;
-  } else {
-    // Load time limit from exam
-    if (examSession.examId) {
-      const [exam] = await db.select({ timeLimitMinutes: exams.timeLimitMinutes, title: exams.title }).from(exams).where(eq(exams.id, examSession.examId)).limit(1);
-      timeLimitMinutes = exam?.timeLimitMinutes ?? null;
-      examTitle = exam?.title ?? null;
-    }
+  if (!started.resumed) {
+    await logActivity({
+      actorId: session.user.id, actorEmail: session.user.email, action: "exam.start",
+      targetType: "exam", targetId: examSession.examId ?? undefined,
+      details: { questionCount: (JSON.parse(examSession.questionOrder) as number[]).length },
+    });
   }
 
   const questionOrder: number[] = JSON.parse(examSession.questionOrder);

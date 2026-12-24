@@ -17,6 +17,8 @@ const updateSchema = z.object({
   groupId: z.string().nullable().optional(),
   timeLimitMinutes: z.number().int().min(1).nullable().optional(),
   questionCount: z.number().int().min(1).max(500).nullable().optional(),
+  startsAt: z.string().datetime({ offset: true }).nullable().optional(),
+  endsAt: z.string().datetime({ offset: true }).nullable().optional(),
   isActive: z.boolean().optional(),
   shuffleQuestions: z.boolean().optional(),
   shuffleOptions: z.boolean().optional(),
@@ -81,7 +83,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const { questionIds, ...examData } = parsed.data;
   const updates: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(examData)) {
-    if (v !== undefined) updates[k] = v;
+    if (v === undefined) continue;
+    updates[k] = (k === "startsAt" || k === "endsAt") ? (v ? new Date(v as string) : null) : v;
   }
 
   if (Object.keys(updates).length > 0) {

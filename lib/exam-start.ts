@@ -1,7 +1,9 @@
 import { db } from "./db";
-import { exams, examQuestions, questions, questionGroups } from "./schema";
-import { and, eq, or, isNull, inArray } from "drizzle-orm";
+import { exams, examQuestions, questions, questionGroups, examAttempts, examSessions } from "./schema";
+import { and, eq, or, isNull, inArray, asc, gte, sql } from "drizzle-orm";
 import { pickQuestions } from "./exam-pick";
+
+type Exam = typeof exams.$inferSelect;
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -12,24 +14,59 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-/** The active classic exam for a group: a group exam wins over a global one. */
-export async function findActiveClassicExam(groupId: string | null) {
-  const activeExams = await db
+/** "open" | "not_started" | "ended": where now falls in the exam's optional time window. */
+export function examWindowState(exam: Pick<Exam, "startsAt" | "endsAt">, now = new Date()): "open" | "not_started" | "ended" {
+  if (exam.startsAt && now < exam.startsAt) return "not_started";
+  if (exam.endsAt && now > exam.endsAt) return "ended";
+  return "open";
+}
+
+/** Active classic exams a student of this group can see: the group's own and the global ones. */
+export async function listClassicExamsForGroup(groupId: string | null): Promise<Exam[]> {
+  return db
     .select()
     .from(exams)
     .where(and(
       eq(exams.isActive, true),
       eq(exams.kind, "classic"), // graded exams use /exams/[id] with per-student access
       isNull(exams.deletedAt),
-      or(eq(exams.groupId, groupId ?? "___no_match___"), isNull(exams.groupId)),
-    ));
-  return activeExams.find((e) => e.groupId === groupId) ?? activeExams.find((e) => !e.groupId) ?? null;
+      groupId ? or(eq(exams.groupId, groupId), isNull(exams.groupId)) : isNull(exams.groupId),
+    ))
+    .orderBy(asc(exams.startsAt), asc(exams.createdAt));
 }
 
-/** Questions and option orders for a new classic exam session. */
-export async function buildClassicSession(groupId: string | null) {
-  const exam = await findActiveClassicExam(groupId);
+/** Kept for callers that need one exam: the first open one, a group exam before a global one. */
+export async function findActiveClassicExam(groupId: string | null) {
+  const list = (await listClassicExamsForGroup(groupId)).filter((e) => examWindowState(e) === "open");
+  return list.find((e) => e.groupId === groupId) ?? list.find((e) => !e.groupId) ?? null;
+}
 
+/**
+ * Whether the user has already handed in this exam (examId null = the old exam-less flow).
+ * Attempts saved before exams were recorded have no exam_id: such an attempt counts
+ * for every exam that already existed when it was handed in.
+ */
+export async function hasAttempt(userId: string, examId: string | null): Promise<boolean> {
+  if (!examId) {
+    const [row] = await db.select({ id: examAttempts.id }).from(examAttempts)
+      .where(and(eq(examAttempts.userId, userId), isNull(examAttempts.examId))).limit(1);
+    return !!row;
+  }
+  const [exam] = await db.select({ createdAt: exams.createdAt }).from(exams).where(eq(exams.id, examId)).limit(1);
+  const [row] = await db.select({ id: examAttempts.id }).from(examAttempts)
+    .where(and(
+      eq(examAttempts.userId, userId),
+      or(
+        eq(examAttempts.examId, examId),
+        exam ? and(isNull(examAttempts.examId), gte(examAttempts.completedAt, exam.createdAt)) : sql`false`,
+      ),
+    ))
+    .limit(1);
+  return !!row;
+}
+
+/** Questions and option orders for a new session of one exam (null = old fallback pool). */
+export async function buildClassicSession(groupId: string | null, exam: Exam | null) {
   let poolIds: number[] = [];
   if (exam) {
     const rows = await db.select({ questionId: examQuestions.questionId })
@@ -50,7 +87,6 @@ export async function buildClassicSession(groupId: string | null) {
 
   const shuffleQs = exam?.shuffleQuestions ?? true;
   const shuffleOpts = exam?.shuffleOptions ?? true;
-  // keep the attach order stable when not shuffling
   const ordered = [...poolRows].sort((a, b) => a.id - b.id);
   const questionOrder = pickQuestions(ordered, exam?.questionCount ?? null, shuffleQs);
 
@@ -63,5 +99,63 @@ export async function buildClassicSession(groupId: string | null) {
     optionOrders[String(q.id)] = shuffleOpts ? shuffle(indices) : indices;
   }
 
-  return { exam, examId: exam?.id ?? null, questionOrder, optionOrders };
+  return { examId: exam?.id ?? null, questionOrder, optionOrders };
+}
+
+export type StartResult =
+  | { ok: true; session: typeof examSessions.$inferSelect; exam: Exam | null; resumed: boolean }
+  | { ok: false; status: number; error: string };
+
+/**
+ * Resume the user's unfinished exam, or start the requested one.
+ * A student may have one unfinished exam at a time, and hands in each exam once.
+ * Without examId the first open exam the user has not taken is started.
+ */
+export async function startOrResumeClassic(user: { id: string; groupId: string | null }, examId?: string | null): Promise<StartResult> {
+  const [existing] = await db.select().from(examSessions)
+    .where(and(eq(examSessions.userId, user.id), eq(examSessions.status, "in_progress")))
+    .limit(1);
+
+  if (existing) {
+    const [exam] = existing.examId ? await db.select().from(exams).where(eq(exams.id, existing.examId)).limit(1) : [];
+    if (!examId || examId === existing.examId) return { ok: true, session: existing, exam: exam ?? null, resumed: true };
+    return { ok: false, status: 409, error: `Əvvəlcə yarımçıq imtahanı bitirin${exam ? `: «${exam.title}»` : ""}` };
+  }
+
+  const list = await listClassicExamsForGroup(user.groupId);
+  let exam: Exam | null = null;
+
+  if (examId) {
+    exam = list.find((e) => e.id === examId) ?? null;
+    if (!exam) return { ok: false, status: 404, error: "İmtahan tapılmadı və ya sizin qrupunuz üçün deyil" };
+    const state = examWindowState(exam);
+    if (state === "not_started") return { ok: false, status: 403, error: "İmtahan hələ başlamayıb" };
+    if (state === "ended") return { ok: false, status: 403, error: "İmtahanın vaxtı bitib" };
+    if (await hasAttempt(user.id, exam.id)) return { ok: false, status: 409, error: "Siz bu imtahanda artıq iştirak etmisiniz" };
+  } else {
+    for (const e of list) {
+      if (examWindowState(e) === "open" && !(await hasAttempt(user.id, e.id))) { exam = e; break; }
+    }
+    if (!exam) {
+      // old flow without any exam: only when the group has no exams at all
+      if (list.length > 0) return { ok: false, status: 404, error: "Sizin üçün açıq imtahan yoxdur" };
+      if (await hasAttempt(user.id, null)) return { ok: false, status: 409, error: "Siz artıq imtahanda iştirak etmisiniz" };
+    }
+  }
+
+  const built = await buildClassicSession(user.groupId, exam);
+  if (built.questionOrder.length === 0) return { ok: false, status: 404, error: "İmtahan üçün sual tapılmadı" };
+
+  const [session] = await db.insert(examSessions).values({
+    id: crypto.randomUUID(),
+    userId: user.id,
+    examId: built.examId,
+    questionOrder: JSON.stringify(built.questionOrder),
+    optionOrders: JSON.stringify(built.optionOrders),
+    answers: "{}",
+    tabSwitches: 0,
+    status: "in_progress",
+  }).returning();
+
+  return { ok: true, session, exam, resumed: false };
 }

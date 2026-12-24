@@ -5,7 +5,7 @@ let initialized = false;
 
 // Bump this whenever the migrations below change. A database already at this
 // version skips the whole migration list (2 quick queries instead of ~160).
-const INIT_VERSION = "v18-1";
+const INIT_VERSION = "v19-1";
 
 let running: Promise<void> | null = null;
 
@@ -412,6 +412,11 @@ async function runInit() {
   await sql`ALTER TABLE questions ADD COLUMN IF NOT EXISTS similar_group TEXT`;
   await sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS question_count INTEGER`;
   await sql`UPDATE questions SET category = 'Automation' WHERE category = 'Java QA Automation'`;
+
+  // v19: several exams per group, each with an optional time window
+  await sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS starts_at TIMESTAMPTZ`;
+  await sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS ends_at TIMESTAMPTZ`;
+  await sql`CREATE INDEX IF NOT EXISTS exam_attempts_user_exam_idx ON exam_attempts (user_id, exam_id)`;
 
   await syncData(sql);
 

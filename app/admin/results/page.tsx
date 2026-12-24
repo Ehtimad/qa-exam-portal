@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { examAttempts, users } from "@/lib/schema";
+import { examAttempts, exams, users } from "@/lib/schema";
+import { fmtDateTime } from "@/lib/format";
 import { eq, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -13,12 +14,12 @@ import PerPageSelect from "@/components/PerPageSelect";
 export default async function AdminResultsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; group?: string; result?: string; page?: string; perPage?: string }>;
+  searchParams: Promise<{ q?: string; group?: string; exam?: string; result?: string; page?: string; perPage?: string }>;
 }) {
   const session = await auth();
   if (!session || !canViewResults(session.user.role)) redirect("/admin");
 
-  const { q = "", group = "", result = "", page: pageStr = "1", perPage: perPageStr = "25" } = await searchParams;
+  const { q = "", group = "", exam = "", result = "", page: pageStr = "1", perPage: perPageStr = "25" } = await searchParams;
   const page = Math.max(1, parseInt(pageStr, 10));
   const perPage = [10, 25, 50, 100].includes(Number(perPageStr)) ? Number(perPageStr) : 25;
 
@@ -36,25 +37,32 @@ export default async function AdminResultsPage({
       userName: users.name,
       userEmail: users.email,
       userGroup: users.groupName,
+      examId: examAttempts.examId,
+      examTitle: exams.title,
     })
     .from(examAttempts)
     .leftJoin(users, eq(examAttempts.userId, users.id))
+    .leftJoin(exams, eq(examAttempts.examId, exams.id))
     .where(isTeacher ? eq(users.teacherId, session.user.id) : undefined)
     .orderBy(sql`${examAttempts.completedAt} DESC`);
 
   const groups = [...new Set(allResults.map((r) => r.userGroup).filter(Boolean))] as string[];
+  const examOptions = [...new Map(allResults.filter((r) => r.examId).map((r) => [r.examId!, r.examTitle ?? "–"])).entries()]
+    .map(([id, title]) => ({ id, title }));
 
   const results = allResults.filter((r) => {
     const pct = (r.score / r.maxScore) * 100;
     const passed = pct >= 70;
     const matchQ = !q || ((r.userName?.toLowerCase().includes(q.toLowerCase())) || (r.userEmail?.toLowerCase().includes(q.toLowerCase())));
     const matchGroup = !group || r.userGroup === group;
+    const matchExam = !exam || (exam === "none" ? !r.examId : r.examId === exam);
     const matchResult = !result || (result === "pass" ? passed : !passed);
-    return matchQ && matchGroup && matchResult;
+    return matchQ && matchGroup && matchExam && matchResult;
   });
 
-  const avgScore = results.length > 0
-    ? Math.round(results.reduce((s, r) => s + r.score, 0) / results.length)
+  // average of percentages: attempts are out of 100, 500 or another raw total
+  const avgPct = results.length > 0
+    ? Math.round(results.reduce((s, r) => s + (r.score / r.maxScore) * 100, 0) / results.length)
     : 0;
   const passCount = results.filter((r) => (r.score / r.maxScore) * 100 >= 70).length;
   const totalPages = Math.ceil(results.length / perPage);
@@ -62,7 +70,7 @@ export default async function AdminResultsPage({
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h1 className="text-2xl font-bold text-gray-900">İmtahan Nəticələri</h1>
           <div className="flex items-center gap-3">
             <div className="text-sm text-gray-500">{results.length} / {allResults.length} nəticə</div>
@@ -83,15 +91,15 @@ export default async function AdminResultsPage({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-6">
           {[
             { label: "Göstərilən", value: results.length, color: "blue" },
-            { label: "Orta bal", value: avgScore, color: "purple" },
+            { label: "Orta nəticə", value: `${avgPct}%`, color: "purple" },
             { label: "Keçən (≥70%)", value: passCount, color: "green" },
             { label: "Kəsilən", value: results.length - passCount, color: "red" },
           ].map((item) => (
             <div key={item.label} className="card text-center">
-              <div className={`text-3xl font-bold text-${item.color}-600`}>{item.value}</div>
+              <div className={`text-2xl sm:text-3xl font-bold text-${item.color}-600`}>{item.value}</div>
               <div className="text-gray-500 text-sm mt-1">{item.label}</div>
             </div>
           ))}
@@ -99,7 +107,7 @@ export default async function AdminResultsPage({
 
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <Suspense>
-            <ResultsFilterBar groups={groups} />
+            <ResultsFilterBar groups={groups} exams={examOptions} />
           </Suspense>
           <Suspense>
             <PerPageSelect value={perPage} />
@@ -117,6 +125,7 @@ export default async function AdminResultsPage({
                 <thead>
                   <tr className="border-b border-gray-100">
                     <th className="text-left py-3 text-gray-500 font-medium">Tələbə</th>
+                    <th className="text-left py-3 text-gray-500 font-medium">İmtahan</th>
                     <th className="text-left py-3 text-gray-500 font-medium">Qrup</th>
                     <th className="text-right py-3 text-gray-500 font-medium">Bal</th>
                     <th className="text-right py-3 text-gray-500 font-medium">Faiz</th>
@@ -132,7 +141,7 @@ export default async function AdminResultsPage({
                     const pct = Math.round((r.score / r.maxScore) * 100);
                     const passed = pct >= 70;
                     const dur = r.duration
-                      ? `${Math.floor(r.duration / 60)}d ${r.duration % 60}s`
+                      ? `${Math.floor(r.duration / 60)} dəq ${r.duration % 60} san`
                       : "–";
                     return (
                       <tr key={r.id} className="border-b border-gray-50 hover:bg-gray-50">
@@ -140,8 +149,9 @@ export default async function AdminResultsPage({
                           <div className="font-medium text-gray-900">{r.userName ?? "–"}</div>
                           <div className="text-gray-400 text-xs">{r.userEmail}</div>
                         </td>
+                        <td className="py-3 pr-3 text-gray-700 text-sm">{r.examTitle ?? <span className="text-gray-400">köhnə</span>}</td>
                         <td className="py-3">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700 whitespace-nowrap">
                             {r.userGroup ?? "–"}
                           </span>
                         </td>
@@ -153,7 +163,7 @@ export default async function AdminResultsPage({
                             {pct}%
                           </span>
                         </td>
-                        <td className="py-3 text-right text-gray-600">{r.correctAnswers}/100</td>
+                        <td className="py-3 text-right text-gray-600">{r.correctAnswers}/{r.totalQuestions}</td>
                         <td className="py-3 text-right text-gray-500">{dur}</td>
                         <td className="py-3 text-center">
                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
@@ -163,7 +173,7 @@ export default async function AdminResultsPage({
                           </span>
                         </td>
                         <td className="py-3 text-right text-gray-500 text-xs">
-                          {new Date(r.completedAt).toLocaleString("az-AZ")}
+                          {fmtDateTime(r.completedAt)}
                         </td>
                         <td className="py-3 text-right">
                           <div className="flex items-center justify-end gap-2">

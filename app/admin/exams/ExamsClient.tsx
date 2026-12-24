@@ -17,12 +17,26 @@ interface Exam {
   shuffleOptions: boolean;
   questionCount: number;      // questions attached
   drawCount?: number | null;  // questions each student gets; null = all
+  startsAt?: Date | string | null;
+  endsAt?: Date | string | null;
   kind?: string;
   createdAt: Date | string;
 }
 
+// <input type="datetime-local"> works in the browser's local time
+function toLocalInput(d: Date | string | null | undefined): string {
+  if (!d) return "";
+  const x = new Date(d);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}T${pad(x.getHours())}:${pad(x.getMinutes())}`;
+}
+
+function fmtLocal(d: Date | string): string {
+  return new Date(d).toLocaleString("az-AZ", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
 const EMPTY_FORM = {
-  title: "", groupId: "", timeLimitMinutes: "" as string | number, drawCount: "" as string | number, isActive: false,
+  title: "", groupId: "", timeLimitMinutes: "" as string | number, drawCount: "" as string | number, startsAt: "", endsAt: "", isActive: false,
   shuffleQuestions: true, shuffleOptions: true,
 };
 
@@ -43,6 +57,8 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
       groupId: e.groupId ?? "",
       timeLimitMinutes: e.timeLimitMinutes ?? "",
       drawCount: e.drawCount ?? "",
+      startsAt: toLocalInput(e.startsAt),
+      endsAt: toLocalInput(e.endsAt),
       isActive: e.isActive,
       shuffleQuestions: e.shuffleQuestions,
       shuffleOptions: e.shuffleOptions,
@@ -62,12 +78,20 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
     setSaving(true);
     setError("");
     // New exams are always classic; an empty one can be turned into a graded exam on its questions page.
-    const { drawCount, ...rest } = form;
+    if (form.startsAt && form.endsAt && new Date(form.endsAt) <= new Date(form.startsAt)) {
+      setSaving(false); setError("Bitmə vaxtı başlamadan sonra olmalıdır"); return;
+    }
+    const { drawCount, startsAt, endsAt, ...rest } = form;
     const payload = {
       ...rest,
       groupId: form.groupId || null,
       timeLimitMinutes: form.timeLimitMinutes ? parseInt(String(form.timeLimitMinutes)) : null,
-      ...(editExam?.kind === "graded" ? {} : { questionCount: drawCount ? parseInt(String(drawCount)) : null }),
+      ...(editExam?.kind === "graded" ? {} : {
+        questionCount: drawCount ? parseInt(String(drawCount)) : null,
+        // the browser's local time (Baku for the teacher) sent as an exact instant
+        startsAt: startsAt ? new Date(startsAt).toISOString() : null,
+        endsAt: endsAt ? new Date(endsAt).toISOString() : null,
+      }),
     };
 
     const url = editExam ? `/api/admin/exams/${editExam.id}` : "/api/admin/exams";
@@ -136,6 +160,11 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
                   <tr key={e.id} className="border-b border-gray-50 hover:bg-gray-50">
                     <td className="px-3 py-3 font-medium text-gray-900">
                       {e.title}
+                      {e.kind !== "graded" && (e.startsAt || e.endsAt) && (
+                        <div className="text-[11px] font-normal text-gray-500 mt-0.5" suppressHydrationWarning>
+                          {e.startsAt ? `${fmtLocal(e.startsAt)}` : "…"} → {e.endsAt ? fmtLocal(e.endsAt) : "…"}
+                        </div>
+                      )}
                       {e.kind === "graded" && <span className="ml-2 text-[11px] font-medium bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full">Fərdi icazə · açıq suallar</span>}
                     </td>
                     <td className="px-3 py-3 text-gray-500">{e.kind === "graded" ? "Seçilmiş tələbələr" : (e.groupName ?? "Bütün qruplar")}</td>
@@ -211,6 +240,23 @@ export default function ExamsClient({ initialExams, groups }: { initialExams: Ex
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
                 <p className="text-xs text-gray-500 mt-1">
                   Hər oxşar qrupdan bir sual seçilir, iki oxşar sual eyni tələbəyə düşmür. Bal həmişə 100 üzərindən hesablanır.
+                </p>
+              </div>}
+              {editExam?.kind !== "graded" && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Başlama (boş = dərhal)</label>
+                  <input type="datetime-local" value={form.startsAt}
+                    onChange={(e) => setForm({ ...form, startsAt: e.target.value })}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Bitmə (boş = limitsiz)</label>
+                  <input type="datetime-local" value={form.endsAt}
+                    onChange={(e) => setForm({ ...form, endsAt: e.target.value })}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                </div>
+                <p className="sm:col-span-2 text-xs text-gray-500 -mt-1">
+                  Tələbə imtahana yalnız bu aralıqda başlaya bilər. Bir qrupa bir neçə imtahan qoymaq olar, hər tələbə hər imtahanı bir dəfə verir.
                 </p>
               </div>}
               <div className="flex items-center gap-4">

@@ -38,7 +38,7 @@ export async function GET() {
 
   const rows = results.map((r, i) => {
     const pct = Math.round((r.score / r.maxScore) * 100);
-    const dur = r.duration ? `${Math.floor(r.duration / 60)}d ${r.duration % 60}s` : "–";
+    const dur = r.duration ? `${Math.floor(r.duration / 60)} dəq ${r.duration % 60} san` : "–";
     return [
       i + 1,
       r.userName ?? "–",

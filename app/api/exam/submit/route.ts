@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { examAttempts, examSessions, questions } from "@/lib/schema";
 import { calculateExamScore } from "@/lib/scoring";
 import { EXAM_MAX_SCORE } from "@/lib/exam-pick";
+import { hasAttempt } from "@/lib/exam-start";
 import { eq, and, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity";
@@ -19,15 +20,6 @@ export async function POST(req: NextRequest) {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const userId = session.user.id;
-
-  // Check for existing submitted attempt
-  const [existing] = await db
-    .select({ id: examAttempts.id })
-    .from(examAttempts)
-    .where(eq(examAttempts.userId, userId))
-    .limit(1);
-
-  if (existing) return NextResponse.json({ error: "Siz artıq imtahanda iştirak etmisiniz" }, { status: 409 });
 
   const body = await req.json();
   const parsed = schema.safeParse(body);
@@ -46,6 +38,11 @@ export async function POST(req: NextRequest) {
   let tabSwitches: number;
   let sessionId: string | null = null;
   let examId: string | null = null;
+
+  // each exam is handed in once
+  if (await hasAttempt(userId, examSession?.examId ?? null)) {
+    return NextResponse.json({ error: "Siz bu imtahanda artıq iştirak etmisiniz" }, { status: 409 });
+  }
 
   if (examSession) {
     sessionId = examSession.id;

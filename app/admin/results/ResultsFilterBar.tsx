@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
 
-export default function ResultsFilterBar({ groups }: { groups: string[] }) {
+export default function ResultsFilterBar({ groups, exams = [] }: { groups: string[]; exams?: { id: string; title: string }[] }) {
   const router = useRouter();
   const params = useSearchParams();
 
@@ -24,7 +24,7 @@ export default function ResultsFilterBar({ groups }: { groups: string[] }) {
         placeholder="Ad, soyad və ya e-poçt axtar..."
         defaultValue={params.get("q") ?? ""}
         onChange={(e) => update("q", e.target.value)}
-        className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-72"
+        className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-72"
       />
       <select
         defaultValue={params.get("group") ?? ""}
@@ -35,6 +35,15 @@ export default function ResultsFilterBar({ groups }: { groups: string[] }) {
         {groups.map((g) => (
           <option key={g} value={g}>{g}</option>
         ))}
+      </select>
+      <select
+        defaultValue={params.get("exam") ?? ""}
+        onChange={(e) => update("exam", e.target.value)}
+        className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 max-w-[16rem]"
+      >
+        <option value="">Bütün imtahanlar</option>
+        {exams.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+        <option value="none">Köhnə (imtahansız)</option>
       </select>
       <select
         defaultValue={params.get("result") ?? ""}

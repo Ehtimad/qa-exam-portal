@@ -1,4 +1,4 @@
-# QA Exam Portal — Tam Sənədləşmə (v18)
+# QA Exam Portal — Tam Sənədləşmə (v19)
 
 > **Canlı:** https://exam-portal-nine-azure.vercel.app  
 > **Repo:** GitHub — Ehtimad/qa-exam-portal  
@@ -7,6 +7,14 @@
 ---
 
 ## Changelog
+
+### v19 (2026-12-24) — Bir qrupa bir neçə imtahan
+- Bir qrupda eyni anda və ya fərqli vaxtlarda bir neçə klassik imtahan aktiv ola bilər. Tələbə **hər imtahanı bir dəfə** verir (əvvəl ümumiyyətlə bir cəhd var idi).
+- İmtahanın yeni sahələri **Başlama** və **Bitmə** (`exams.starts_at`, `ends_at`): tələbə yalnız bu aralıqda başlaya bilər. Boş = limitsiz.
+- Kabinetdə imtahanlar siyahısı: başla / davam et / iştirak etdiniz / hələ başlamayıb. Eyni anda bir yarımçıq imtahan ola bilər.
+- `exam_id`-siz köhnə nəticə, o vaxt mövcud olan imtahanlar üçün «iştirak etdi» sayılır.
+- Admin menyusu iki sətir: başlıq + Mesajlar + Çıxış, altında bölmə tabları. Nəticələrdə «İmtahan» sütunu və filtri, orta nəticə faizlə.
+- Tarixlər Bakı vaxtı ilə göstərilir.
 
 ### v18 (2026-12-24) — 100 ballıq sistem və oxşar sual qrupları
 - Klassik imtahanın nəticəsi həmişə 100 üzərindən hesablanır: tələbəyə düşən sualların balları 100-ə miqyaslanır. Köhnə nəticələr öz şkalasında (məs. /500) qalır.

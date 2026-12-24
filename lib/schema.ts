@@ -100,6 +100,8 @@ export const exams = pgTable("exams", {
   targetType:       text("target_type").notNull().default("all"),
   // "all" | "student" | "non-student"
   questionCount:    integer("question_count"),
+  startsAt:         timestamp("starts_at", { withTimezone: true }),  // optional window: students can start only between
+  endsAt:           timestamp("ends_at", { withTimezone: true }),    // startsAt and endsAt (null = no limit)
   // classic only: questions drawn per student (one per similar group); null = every attached question
   kind:             text("kind").notNull().default("classic"),
   // "classic" = old group-based test flow | "graded" = per-student access, open questions, manual grading
