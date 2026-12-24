@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { canUploadQuestions } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { exams, users } from "@/lib/schema";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, isNull } from "drizzle-orm";
 
 export async function GET() {
   const session = await auth();
@@ -13,7 +13,7 @@ export async function GET() {
 
   // Fetch real exam IDs and teachers so the template shows copy-paste-ready values
   const [allExams, allTeachers] = await Promise.all([
-    db.select({ id: exams.id, title: exams.title }).from(exams).orderBy(asc(exams.title)),
+    db.select({ id: exams.id, title: exams.title }).from(exams).where(isNull(exams.deletedAt)).orderBy(asc(exams.title)),
     db.select({ id: users.id, name: users.name, email: users.email }).from(users).where(eq(users.role, "teacher")).orderBy(asc(users.name)),
   ]);
 

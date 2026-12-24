@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { notifications, users } from "@/lib/schema";
 import { canSendNotifications } from "@/lib/rbac";
 import { pusher } from "@/lib/pusher";
-import { eq, desc, and, inArray } from "drizzle-orm";
+import { eq, desc, and, inArray, isNull } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { logActivity } from "@/lib/activity";
 
@@ -17,7 +17,7 @@ export async function GET() {
 
   if (isTeacher) {
     const teacherStudents = await db.select({ id: users.id }).from(users)
-      .where(and(eq(users.teacherId, session.user.id), eq(users.role, "student")));
+      .where(and(eq(users.teacherId, session.user.id), eq(users.role, "student"), isNull(users.deletedAt)));
     const studentIds = teacherStudents.map((s) => s.id);
     if (studentIds.length === 0) return NextResponse.json([]);
     const rows = await db.select().from(notifications)

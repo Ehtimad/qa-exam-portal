@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { groups, users } from "@/lib/schema";
-import { asc, eq, count } from "drizzle-orm";
+import { and, asc, eq, count, isNull } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import GroupsClient from "./GroupsClient";
 import { canManageGroups } from "@/lib/rbac";
@@ -16,7 +16,7 @@ export default async function AdminGroupsPage() {
   const studentCounts = await db
     .select({ groupId: users.groupId, count: count() })
     .from(users)
-    .where(eq(users.role, "student"))
+    .where(and(eq(users.role, "student"), isNull(users.deletedAt)))
     .groupBy(users.groupId);
 
   const countMap: Record<string, number> = {};

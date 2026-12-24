@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { exams, examQuestions, examItems, groups } from "@/lib/schema";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import ExamsClient from "./ExamsClient";
 import { canManageExams } from "@/lib/rbac";
@@ -27,6 +27,10 @@ export default async function AdminExamsPage() {
   })
     .from(exams)
     .leftJoin(groups, eq(exams.groupId, groups.id))
+    // deleted exams are only marked (deleted_at), so hide them here as the API does
+    .where(session.user.role === "teacher"
+      ? and(isNull(exams.deletedAt), eq(exams.teacherId, session.user.id))
+      : isNull(exams.deletedAt))
     .orderBy(asc(exams.createdAt));
 
   const eqRows = await db.select({ examId: examQuestions.examId }).from(examQuestions);

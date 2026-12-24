@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { users, examAttempts } from "@/lib/schema";
-import { eq, count, sql, and } from "drizzle-orm";
+import { eq, count, sql, and, isNull } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { isStaff } from "@/lib/rbac";
@@ -17,8 +17,8 @@ export default async function AdminPage() {
     .from(users)
     .where(
       isTeacher
-        ? and(eq(users.role, "student"), eq(users.teacherId, session.user.id))
-        : eq(users.role, "student")
+        ? and(eq(users.role, "student"), isNull(users.deletedAt), eq(users.teacherId, session.user.id))
+        : and(eq(users.role, "student"), isNull(users.deletedAt))
     );
 
   const [totalAttempts] = await db

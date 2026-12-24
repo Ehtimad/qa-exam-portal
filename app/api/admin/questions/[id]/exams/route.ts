@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { exams, examQuestions } from "@/lib/schema";
-import { eq, asc } from "drizzle-orm";
+import { eq, asc, isNull } from "drizzle-orm";
 import { canManageQuestions } from "@/lib/rbac";
 
 async function requireAdmin() {
@@ -15,7 +15,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const qId = parseInt(id);
 
-  const allExams = await db.select({ id: exams.id, title: exams.title }).from(exams).orderBy(asc(exams.title));
+  const allExams = await db.select({ id: exams.id, title: exams.title }).from(exams).where(isNull(exams.deletedAt)).orderBy(asc(exams.title));
   const assigned = await db.select({ examId: examQuestions.examId })
     .from(examQuestions).where(eq(examQuestions.questionId, qId));
 
