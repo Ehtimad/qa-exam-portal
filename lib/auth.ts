@@ -9,6 +9,7 @@ import { z } from "zod";
 import { authConfig } from "@/auth.config";
 import { checkLoginRateLimit, resetLoginRateLimit } from "./rate-limit";
 import { loadSettings } from "./settings";
+import { initDatabase } from "./init-db";
 
 const nextAuth = NextAuth({
   ...authConfig,
@@ -26,6 +27,8 @@ const nextAuth = NextAuth({
         impersonationToken: { label: "Impersonation Token", type: "text" },
       },
       async authorize(credentials) {
+        // the sign-in reads the newest user columns: make sure they exist
+        await initDatabase();
         // ── Impersonation path ───────────────────────────────────────
         if (credentials?.impersonationToken) {
           const token = credentials.impersonationToken as string;
@@ -171,6 +174,9 @@ export const { handlers, signIn, signOut, unstable_update: updateSession } = nex
  * for a few seconds) so every can…() check after it uses the current rules.
  */
 export async function auth() {
+  // Pages read the newest columns. The schema update runs at server start; when a
+  // cold start cut it off, the first request finishes it (free once it is done).
+  await initDatabase().catch((e) => console.error("[init-db]", e));
   const [session] = await Promise.all([nextAuth.auth(), loadSettings()]);
   return session;
 }

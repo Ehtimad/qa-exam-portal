@@ -36,6 +36,10 @@ async function runInit() {
     return;
   }
 
+  // The newest columns first: the code reads them on every page, and a long run
+  // that is cut off (a cold start has little time) must not leave them out.
+  await addRecentColumns(sql, true);
+
   // ── Core NextAuth tables ─────────────────────────────────────────────
   await sql`
     CREATE TABLE IF NOT EXISTS groups (
@@ -418,18 +422,7 @@ async function runInit() {
   await sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS ends_at TIMESTAMPTZ`;
   await sql`CREATE INDEX IF NOT EXISTS exam_attempts_user_exam_idx ON exam_attempts (user_id, exam_id)`;
 
-  // v21: several target groups (JSON array of group ids, NULL = everyone) and
-  // exams for chosen students only (JSON array of user ids, NULL = the whole group)
-  await sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS target_users TEXT`;
-  await sql`ALTER TABLE teacher_forms ADD COLUMN IF NOT EXISTS target_groups TEXT`;
-  await sql`ALTER TABLE advertisements ADD COLUMN IF NOT EXISTS target_groups TEXT`;
-  await sql`ALTER TABLE materials ADD COLUMN IF NOT EXISTS target_groups TEXT`;
-
-  // v23: survey results for students, one-time passwords set by an admin
-  await sql`ALTER TABLE teacher_forms ADD COLUMN IF NOT EXISTS show_results BOOLEAN NOT NULL DEFAULT FALSE`;
-  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE`;
-  // each exam has its own pass mark (NULL = the default)
-  await sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS pass_pct INTEGER`;
+  await addRecentColumns(sql); // again here for a brand-new database (tables exist now)
 
   await syncData(sql);
 
@@ -441,6 +434,23 @@ async function runInit() {
 }
 
 type Sql = ReturnType<typeof rawSql>;
+
+/** Columns added in v21 and later (idempotent). `early`: a table may not exist yet. */
+async function addRecentColumns(sql: Sql, early = false) {
+  const steps = [
+    () => sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS target_users TEXT`,
+    () => sql`ALTER TABLE teacher_forms ADD COLUMN IF NOT EXISTS target_groups TEXT`,
+    () => sql`ALTER TABLE advertisements ADD COLUMN IF NOT EXISTS target_groups TEXT`,
+    () => sql`ALTER TABLE materials ADD COLUMN IF NOT EXISTS target_groups TEXT`,
+    () => sql`ALTER TABLE teacher_forms ADD COLUMN IF NOT EXISTS show_results BOOLEAN NOT NULL DEFAULT FALSE`,
+    () => sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE`,
+    () => sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS pass_pct INTEGER`,
+  ];
+  for (const step of steps) {
+    try { await step(); } catch (e) { if (!early) throw e; }
+  }
+}
+
 
 // Data fixes that must keep running on every cold start (cheap, idempotent).
 // Schema migrations above them are skipped once the database is at INIT_VERSION.
