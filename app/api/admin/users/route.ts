@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { users, groups } from "@/lib/schema";
 import { eq, isNull } from "drizzle-orm";
+import { emailTaken, freeDeletedEmails } from "@/lib/free-email";
 import { revalidatePath } from "next/cache";
 import { canManageUsers, canApproveStudents } from "@/lib/rbac";
 import { logActivity } from "@/lib/activity";
@@ -83,8 +84,8 @@ export async function POST(req: NextRequest) {
   }
   email = email.trim().toLowerCase();
 
-  const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
-  if (existing) return NextResponse.json({ error: "Bu e-poçt artıq mövcuddur" }, { status: 409 });
+  if (await emailTaken(email)) return NextResponse.json({ error: "Bu e-poçt artıq mövcuddur" }, { status: 409 });
+  await freeDeletedEmails([email]); // a deleted account keeps its results, the address is freed
 
   let groupName: string | null = null;
   if (groupId) {

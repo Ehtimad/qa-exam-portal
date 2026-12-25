@@ -5,7 +5,8 @@ import { randomInt } from "node:crypto";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { users, groups } from "@/lib/schema";
-import { eq, sql } from "drizzle-orm";
+import { eq, isNull, sql } from "drizzle-orm";
+import { freeDeletedEmails } from "@/lib/free-email";
 import { canManageUsers } from "@/lib/rbac";
 import { logActivity } from "@/lib/activity";
 
@@ -71,7 +72,8 @@ export async function POST(req: NextRequest) {
   const defaultGroup = defaultGroupId ? allGroups.find((g) => g.id === defaultGroupId) ?? null : null;
   const teachers = isTeacher ? [] : await db.select({ id: users.id, email: users.email }).from(users).where(eq(users.role, "teacher"));
   const teacherByEmail = new Map(teachers.map((t) => [t.email.toLowerCase(), t.id]));
-  const existing = new Set((await db.select({ email: sql<string>`lower(${users.email})` }).from(users)).map((u) => u.email));
+  // only live accounts block an address: a deleted one gives it up on import
+  const existing = new Set((await db.select({ email: sql<string>`lower(${users.email})` }).from(users).where(isNull(users.deletedAt))).map((u) => u.email));
 
   const seen = new Set<string>();
   const result: ImportRow[] = [];
@@ -113,6 +115,7 @@ export async function POST(req: NextRequest) {
   const okCount = result.filter((r) => r.status === "ok").length;
   if (mode === "import" && toInsert.length > 0) {
     for (const u of toInsert) u.password = await bcrypt.hash(u.password!, 10);
+    await freeDeletedEmails(toInsert.map((u) => u.email));
     for (let i = 0; i < toInsert.length; i += 100) await db.insert(users).values(toInsert.slice(i, i + 100));
     await logActivity({ actorId: session.user.id, actorEmail: session.user.email, action: "user.import", details: { created: toInsert.length, rows: result.length } }).catch(() => {});
   }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { users, groups } from "@/lib/schema";
 import { eq, sql } from "drizzle-orm";
+import { emailTaken, freeDeletedEmails } from "@/lib/free-email";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { newPassword, passwordIssue } from "@/lib/password-rules";
@@ -45,15 +46,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Tələbə üçün müəllim seçimi məcburidir" }, { status: 400 });
   }
 
-  const [existing] = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(sql`lower(${users.email}) = ${email}`)
-    .limit(1);
-
-  if (existing) {
+  if (await emailTaken(email)) {
     return NextResponse.json({ error: "Bu e-poçt artıq qeydiyyatdadır" }, { status: 409 });
   }
+  // a deleted account with this address: it keeps its results, the address is freed
+  await freeDeletedEmails([email]);
 
   let groupName: string | null = null;
   if (groupId) {
