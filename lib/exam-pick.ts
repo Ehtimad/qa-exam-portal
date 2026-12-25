@@ -4,6 +4,7 @@ export interface PoolQuestion {
   id: number;
   similarGroup: string | null;
   difficulty?: string | null; // "easy" | "medium" | "hard"
+  lecture?: string | null;    // topic key, e.g. "Automation|3": the draw covers every topic
 }
 
 export const LEVELS = ["easy", "medium", "hard"] as const;
@@ -27,7 +28,7 @@ function shuffle<T>(arr: T[]): T[] {
 
 function groupKey(q: PoolQuestion): string {
   const g = q.similarGroup?.trim().toLowerCase();
-  return g ? `g:${g}` : `q:${q.id}`; // a question without a group is its own group
+  return g ? `g:${q.lecture ?? ""}:${g}` : `q:${q.id}`; // a question without a group is its own group
 }
 
 /** Number of distinct similar groups: the most questions one student can get without two similar ones. */
@@ -53,8 +54,7 @@ export function pickQuestions(pool: PoolQuestion[], count: number | null | undef
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k)!.push(q);
   }
-  const picked = balance ? pickBalanced([...groups.values()], count) : shuffle([...groups.values()]).slice(0, count)
-    .map((g) => g[Math.floor(Math.random() * g.length)]);
+  const picked = pickByLecture([...groups.values()], count, balance);
   if (shuffleOrder) return shuffle(picked.map((q) => q.id));
   // keep the pool's own order when shuffling is off
   const pickedIds = new Set(picked.map((q) => q.id));
@@ -67,6 +67,46 @@ export const EXAM_MAX_SCORE = 100;
 export function scaledPoints(points: number, rawMax: number, maxScore = EXAM_MAX_SCORE): number {
   if (rawMax <= 0) return 0;
   return Math.round((points * maxScore / rawMax) * 100) / 100;
+}
+
+const pickPlain = (groups: PoolQuestion[][], n: number) =>
+  shuffle(groups).slice(0, n).map((g) => g[Math.floor(Math.random() * g.length)]);
+
+/**
+ * How n questions split over topics: equal shares, a topic with too few groups
+ * gives its share to the others; the rest goes to the topics with the most groups.
+ * The same for every student, so everyone gets the same number per topic.
+ */
+export function lectureTargets(sizes: number[], n: number): number[] {
+  const out = sizes.map(() => 0);
+  let left = Math.min(n, sizes.reduce((a, b) => a + b, 0));
+  while (left > 0) {
+    const open = sizes.map((s, i) => i).filter((i) => out[i] < sizes[i]);
+    const share = Math.floor(left / open.length);
+    if (share === 0) {
+      // fewer questions than open topics: the biggest topics first (ties by order)
+      for (const i of [...open].sort((a, b) => (sizes[b] - out[b]) - (sizes[a] - out[a]) || a - b).slice(0, left)) out[i]++;
+      break;
+    }
+    for (const i of open) { const add = Math.min(share, sizes[i] - out[i]); out[i] += add; left -= add; }
+  }
+  return out;
+}
+
+/** Spread the draw over every topic (lecture) of the pool, then over difficulty if asked. */
+function pickByLecture(groups: PoolQuestion[][], count: number, balance: boolean): PoolQuestion[] {
+  const byLecture = new Map<string, PoolQuestion[][]>();
+  for (const g of groups) {
+    const k = g[0].lecture ?? "";
+    if (!byLecture.has(k)) byLecture.set(k, []);
+    byLecture.get(k)!.push(g);
+  }
+  const keys = [...byLecture.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const targets = lectureTargets(keys.map((k) => byLecture.get(k)!.length), count);
+  return keys.flatMap((k, i) => {
+    const gs = byLecture.get(k)!;
+    return balance ? pickBalanced(gs, targets[i]) : pickPlain(gs, targets[i]);
+  });
 }
 
 /**
@@ -97,4 +137,12 @@ function pickBalanced(groups: PoolQuestion[][], count: number): PoolQuestion[] {
     const from = same.length ? same : g;
     return from[Math.floor(Math.random() * from.length)];
   });
+}
+
+/** Lecture number from an explicit column or from a similar group named "L3 · …" */
+export function lectureOf(raw: string | undefined, group: string | undefined): number | null {
+  const n = parseInt((raw ?? "").trim(), 10);
+  if (n >= 1 && n <= 999) return n;
+  const m = (group ?? "").trim().match(/^L(\d{1,3})\b/i);
+  return m ? parseInt(m[1], 10) : null;
 }

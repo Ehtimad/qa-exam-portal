@@ -62,3 +62,48 @@ test("balance tops up from other levels when one runs short", () => {
   assert.equal(new Set(ids).size, 9);
   assert.ok(ids.includes(100));
 });
+
+// 8 lectures, 3-4 similar groups each, 3 questions per group (like the Automation bank)
+import { lectureTargets, lectureOf } from "../lib/exam-pick";
+const lect = Array.from({ length: 8 }, (_, l) => l + 1).flatMap((l) =>
+  Array.from({ length: l % 2 ? 4 : 3 }, (_, g) => g).flatMap((g) =>
+    [0, 1, 2].map((k) => ({ id: l * 100 + g * 10 + k, similarGroup: `L${l} · mövzu ${g}`, lecture: `Automation|${l}`, difficulty: levels[k] }))));
+const lectureOfId = (id: number) => Math.floor(id / 100);
+
+test("lectureTargets: equal shares, a short topic hands its share on", () => {
+  assert.deepEqual(lectureTargets([4, 4, 4, 4], 8), [2, 2, 2, 2]);
+  assert.deepEqual(lectureTargets([4, 3, 4], 10), [4, 3, 3]); // 10 → 3,3,3 + 1 to the biggest first
+  assert.deepEqual(lectureTargets([1, 5, 5], 9), [1, 4, 4]);
+  assert.deepEqual(lectureTargets([2, 2], 10), [2, 2]);
+});
+
+test("every student gets every lecture, the same number from each", () => {
+  for (const count of [8, 10, 16, 20]) {
+    const want = lectureTargets(Array.from({ length: 8 }, (_, l) => ((l + 1) % 2 ? 4 : 3)), count);
+    for (let run = 0; run < 300; run++) {
+      const ids = pickQuestions(lect, count, true);
+      assert.equal(ids.length, count);
+      const per = Array(8).fill(0);
+      for (const id of ids) per[lectureOfId(id) - 1]++;
+      assert.deepEqual(per, want, `count ${count}`);
+      // still never two questions of one similar group
+      assert.equal(new Set(ids.map((id) => Math.floor(id / 10))).size, ids.length);
+    }
+  }
+});
+
+test("lectures and difficulty balance together", () => {
+  for (let run = 0; run < 200; run++) {
+    const ids = pickQuestions(lect, 24, true, true);
+    const per = Array(8).fill(0);
+    for (const id of ids) per[lectureOfId(id) - 1]++;
+    assert.deepEqual(per, [3, 3, 3, 3, 3, 3, 3, 3]);
+  }
+});
+
+test("lectureOf reads the column or the L-prefix of the group", () => {
+  assert.equal(lectureOf("4", undefined), 4);
+  assert.equal(lectureOf("", "L7 · Massivlər"), 7);
+  assert.equal(lectureOf(undefined, "Lambda"), null);
+  assert.equal(lectureOf(undefined, ""), null);
+});

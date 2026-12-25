@@ -1,3 +1,4 @@
+import { lectureOf } from "@/lib/exam-pick";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -90,6 +91,7 @@ export async function POST(req: NextRequest) {
 
       if (isOldFormat) {
         // Old: id, lecture_id, text, type, opt1..opt6, correct, difficulty, points, explanation?, exam_id?, teacher?
+        const lectureRaw = cols[1];
         [idStr, , text, type, ...rest] = cols;
         // rest: opt1..opt6(0-5), correct(6), difficulty(7), points(8), explanation(9), exam_id(10), teacher(11)
         const options = rest.slice(0, 6).filter((o) => o.trim() !== "");
@@ -104,7 +106,7 @@ export async function POST(req: NextRequest) {
         const result = await upsertQuestion({
           idStr, text, type, options, correctRaw, points: parseInt(pointsStr),
           explanation, examIds, lineNum, allIds, nextId, validExamIds,
-          teacherRaw, teacherByEmail, teacherById, categoryRaw, idByText,
+          teacherRaw, teacherByEmail, teacherById, categoryRaw, idByText, lectureRaw,
         });
         if (result.error) { errors.push(result.error); continue; }
         if (result.warning) { errors.push(result.warning); }
@@ -156,8 +158,11 @@ async function upsertQuestion(p: {
   categoryRaw?: string;
   similarGroupRaw?: string;   // undefined = column absent, keep the stored value
   idByText?: Map<string, number>;
+  lectureRaw?: string;        // old format's lecture_id column
 }): Promise<{ error?: string; warning?: string; wasNew?: boolean; id?: number }> {
-  const { idStr, text, type, options, correctRaw, points, explanation, examIds, lineNum, allIds, nextId, validExamIds, teacherRaw = "", teacherByEmail, teacherById, categoryRaw = "", similarGroupRaw, idByText } = p;
+  const { idStr, text, type, options, correctRaw, points, explanation, examIds, lineNum, allIds, nextId, validExamIds, teacherRaw = "", teacherByEmail, teacherById, categoryRaw = "", similarGroupRaw, idByText, lectureRaw } = p;
+  // the lecture: the old lecture_id column, or the "L3 · …" prefix of the similar group
+  const lecture = lectureOf(lectureRaw, similarGroupRaw);
 
   if (!text.trim()) return { error: `Sətir ${lineNum}: sual mətni boşdur` };
   if (!["single", "multiple"].includes(type)) return { error: `Sətir ${lineNum}: type "single" və ya "multiple" olmalıdır` };
@@ -189,13 +194,13 @@ async function upsertQuestion(p: {
     }
   }
 
+  // An update keeps the stored difficulty, and the lecture unless the file names one
   const values = {
-    lectureId: 1,
+    ...(lecture ? { lectureId: lecture } : {}),
     text: text.trim(),
     type: type as "single" | "multiple",
     options: JSON.stringify(options),
     correctAnswers: JSON.stringify(correctAnswers),
-    difficulty: "medium" as const,
     points,
     explanation: explanation?.trim() || null,
     ...(teacherRaw ? { teacherId } : {}),
@@ -206,7 +211,7 @@ async function upsertQuestion(p: {
 
   const wasExisting = allIds.some((r) => r.id === id);
   if (!wasExisting) idByText?.set(normText(text), id);
-  await db.insert(questions).values({ id, ...values })
+  await db.insert(questions).values({ id, lectureId: lecture ?? 1, difficulty: "medium", ...values })
     .onConflictDoUpdate({ target: questions.id, set: values });
 
   const invalidExamIds = examIds.filter((eid) => !validExamIds.has(eid));
@@ -251,3 +256,4 @@ function parseCsvLine(line: string): string[] {
   result.push(current.trim());
   return result;
 }
+

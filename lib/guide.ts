@@ -159,6 +159,7 @@ const RULES: Rule[] = [
       "Vaxt limiti (dəqiqə) və hər tələbəyə düşən sual sayını yazın. Məsələn, 98 suallıq bazadan 30 sual: hər tələbəyə oxşar qruplardan 30 fərqli sual düşür.",
       "Başlama və bitmə vaxtı: tələbə yalnız bu aralıqda başlaya bilər. Boş qalsa, dərhal açıqdır və limitsiz qalır.",
       "«Aktiv» işarəsi imtahanı tələbələrə göstərir. «Sualları/Variantları qarışdır» hər tələbəyə fərqli ardıcıllıq verir.",
+      "Mühazirə seçimi: sual qrupunu (ISTQB, Automation…) seçəndə onun mühazirələri çıxır. Yalnız keçdiyiniz mühazirələri saxlayın: suallar ancaq onlardan düşür. Sual sayı yazılıbsa, hər tələbəyə hər seçilən mühazirədən bərabər sayda sual düşür (məs. 5 mühazirə, 10 sual → hər birindən 2). Yeni mühazirə keçdikcə imtahanı redaktə edib onu da seçin.",
       "«Çətinliyə görə bərabər payla»: hər tələbəyə eyni sayda asan, orta və çətin sual düşür (10 sualda 3 + 4 + 3). Sual sayı yazılanda işləyir; bir səviyyədə sual çatmasa, qalanı digərlərindən tamamlanır.",
       "«Suallar» düyməsi ilə imtahana sual əlavə edin və ya çıxarın.",
     ],

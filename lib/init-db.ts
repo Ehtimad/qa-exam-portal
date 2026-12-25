@@ -463,6 +463,9 @@ async function addRecentColumns(sql: Sql, early = false) {
 // Data fixes that must keep running on every cold start (cheap, idempotent).
 // Schema migrations above them are skipped once the database is at INIT_VERSION.
 async function syncData(sql: Sql) {
+  // lecture number from the "L3 · …" similar group (CSV imports used to store 1 for all)
+  await sql`UPDATE questions SET lecture_id = substring(similar_group from '^L([0-9]{1,3})')::int
+    WHERE similar_group ~ '^L[0-9]{1,3}( |$|·)' AND lecture_id <> substring(similar_group from '^L([0-9]{1,3})')::int`.catch(() => {});
   await sql`DELETE FROM login_rate_limits WHERE window_start < NOW() - INTERVAL '1 day'`.catch(() => {});
   // staff made by an admin; a self-registered teacher waits for approval
   await sql`UPDATE users SET email_verified = created_at WHERE email_verified IS NULL AND role NOT IN ('student','teacher')`;

@@ -25,6 +25,7 @@ interface Exam {
   createdAt: Date | string;
   /** live questions of the exam per category */
   categoryCounts?: Record<string, number>;
+  topicCounts?: Record<string, number>;
   /** only these students may take it (empty = the whole group) */
   targetUsers?: string[];
   /** pass mark in percent (null = the default 70) */
@@ -48,12 +49,23 @@ function fmtLocal(d: Date | string): string {
 const EMPTY_FORM = {
   title: "", groupId: "", timeLimitMinutes: "" as string | number, drawCount: "" as string | number, startsAt: "", endsAt: "", isActive: false,
   shuffleQuestions: true, shuffleOptions: true, balanceDifficulty: false,
-  categories: [] as string[],
+  topics: [] as string[], // "Category|lecture"
   targetUsers: [] as string[],
   passPct: 70 as string | number,
 };
 
-export default function ExamsClient({ initialExams, groups, categories = [], students = [] }: { initialExams: Exam[]; groups: Group[]; categories?: { name: string; total: number }[]; students?: Student[] }) {
+type Category = { name: string; total: number; lectures: { lecture: number; total: number }[] };
+const topicKey = (c: string, l: number) => `${c}|${l}`;
+const topicsOf = (c: Category) => c.lectures.map((l) => topicKey(c.name, l.lecture));
+/** A topic counts as chosen when all its questions are in the exam. */
+function fullTopics(categories: Category[], e: Exam | null): string[] {
+  if (!e) return [];
+  return categories.flatMap((c) => c.lectures
+    .filter((l) => l.total > 0 && (e.topicCounts?.[topicKey(c.name, l.lecture)] ?? 0) >= l.total)
+    .map((l) => topicKey(c.name, l.lecture)));
+}
+
+export default function ExamsClient({ initialExams, groups, categories = [], students = [] }: { initialExams: Exam[]; groups: Group[]; categories?: Category[]; students?: Student[] }) {
   const router = useRouter();
   const [exams, setExams] = useState(initialExams);
   // take the fresh list after router.refresh() (useState keeps only the first one)
@@ -74,8 +86,7 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
       drawCount: e.drawCount ?? "",
       startsAt: toLocalInput(e.startsAt),
       endsAt: toLocalInput(e.endsAt),
-      // a category counts as chosen when all its questions are in the exam
-      categories: categories.filter((c) => c.total > 0 && (e.categoryCounts?.[c.name] ?? 0) >= c.total).map((c) => c.name),
+      topics: fullTopics(categories, e),
       targetUsers: e.targetUsers ?? [],
       passPct: e.passPct ?? 70,
       isActive: e.isActive,
@@ -103,10 +114,10 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
     }
     const pass = Number(form.passPct);
     if (!Number.isInteger(pass) || pass < 1 || pass > 100) { setSaving(false); setError("Keçid faizi 1 ilə 100 arasında tam ədəd olmalıdır"); return; }
-    const { drawCount, startsAt, endsAt, categories: picked, targetUsers, passPct: _pass, ...rest } = form;
-    const wasFull = editExam ? categories.filter((c) => c.total > 0 && (editExam.categoryCounts?.[c.name] ?? 0) >= c.total).map((c) => c.name) : [];
-    const addCategories = picked.filter((c) => !wasFull.includes(c));
-    const removeCategories = wasFull.filter((c) => !picked.includes(c));
+    const { drawCount, startsAt, endsAt, topics: picked, targetUsers, passPct: _pass, ...rest } = form;
+    const wasFull = fullTopics(categories, editExam);
+    const addTopics = picked.filter((t) => !wasFull.includes(t));
+    const removeTopics = wasFull.filter((t) => !picked.includes(t));
     const payload = {
       ...rest,
       groupId: form.groupId || null,
@@ -117,7 +128,7 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
         // the browser's local time (Baku for the teacher) sent as an exact instant
         startsAt: startsAt ? new Date(startsAt).toISOString() : null,
         endsAt: endsAt ? new Date(endsAt).toISOString() : null,
-        addCategories, removeCategories,
+        addTopics, removeTopics,
         // only students of the chosen group count (the group may have been changed)
         targetUsers: targetUsers.filter((id) => !form.groupId || students.find((s) => s.id === id)?.groupId === form.groupId),
       }),
@@ -296,19 +307,63 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
                 <label className="block text-sm font-medium text-gray-700 mb-1">Suallar hansı qrupdan götürülsün</label>
                 <MultiSelect
                   placeholder="Qrup seçin (ISTQB, Automation…)"
-                  value={form.categories}
-                  onChange={(v) => setForm({ ...form, categories: v })}
+                  value={categories.filter((c) => topicsOf(c).some((t) => form.topics.includes(t))).map((c) => c.name)}
+                  onChange={(v) => {
+                    // a newly chosen group comes with all its lectures; a dropped group loses them
+                    const keep = form.topics.filter((t) => v.includes(t.slice(0, t.lastIndexOf("|"))));
+                    const had = new Set(keep.map((t) => t.slice(0, t.lastIndexOf("|"))));
+                    const added = categories.filter((c) => v.includes(c.name) && !had.has(c.name)).flatMap(topicsOf);
+                    setForm({ ...form, topics: [...keep, ...added] });
+                  }}
                   options={categories.map((c) => {
                     const inExam = editExam?.categoryCounts?.[c.name] ?? 0;
+                    const chosen = topicsOf(c).some((t) => form.topics.includes(t));
                     return {
                       value: c.name,
                       label: `${c.name} (${c.total})`,
-                      note: !form.categories.includes(c.name) && inExam > 0 ? `imtahanda ${inExam}` : undefined,
+                      note: !chosen && inExam > 0 ? `imtahanda ${inExam}` : undefined,
                     };
                   })}
                 />
+                {categories.filter((c) => topicsOf(c).some((t) => form.topics.includes(t))).map((c) => {
+                  const all = topicsOf(c);
+                  const allOn = all.every((t) => form.topics.includes(t));
+                  return (
+                    <div key={c.name} className="mt-2 border border-gray-200 rounded-lg p-2">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-xs font-medium text-gray-700">{c.name}: keçdiyiniz mühazirələr</span>
+                        <button type="button" className="text-xs text-blue-600 hover:underline"
+                          onClick={() => setForm({ ...form, topics: allOn
+                            ? form.topics.filter((t) => !all.includes(t) || t === all[0]) // keep one, so the group stays chosen
+                            : [...new Set([...form.topics, ...all])] })}>
+                          {allOn ? "Yalnız birincini saxla" : "Hamısını seç"}
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {c.lectures.map((l) => {
+                          const k = topicKey(c.name, l.lecture);
+                          const on = form.topics.includes(k);
+                          const partial = !on && (editExam?.topicCounts?.[k] ?? 0) > 0;
+                          return (
+                            <button key={k} type="button" aria-pressed={on}
+                              title={partial ? `İmtahanda bu mühazirədən ${editExam?.topicCounts?.[k]} sual var` : undefined}
+                              onClick={() => {
+                                const next = on ? form.topics.filter((t) => t !== k) : [...form.topics, k];
+                                // the last lecture of a group cannot be dropped here: drop the group above
+                                if (on && !all.some((t) => t !== k && next.includes(t))) return;
+                                setForm({ ...form, topics: next });
+                              }}
+                              className={`text-xs px-2 py-1 rounded-md border ${on ? "bg-blue-600 border-blue-600 text-white" : partial ? "border-amber-400 text-amber-700 bg-amber-50" : "border-gray-300 text-gray-600 hover:bg-gray-50"}`}>
+                              Mühazirə {l.lecture} · {l.total}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
                 <p className="text-xs text-gray-500 mt-1">
-                  Seçilən qrupun bütün sualları imtahana düşür. Seçimi götürsəniz, o qrupun sualları imtahandan çıxır. Tək-tək sual seçmək üçün «Suallar» düyməsindən istifadə edin.
+                  Seçilən mühazirələrin bütün sualları imtahana düşür. Sual sayı yazılıbsa, hər tələbəyə hər seçilən mühazirədən bərabər sayda sual düşür. Seçimi götürsəniz, həmin mühazirənin sualları imtahandan çıxır. Tək-tək sual seçmək üçün «Suallar» düyməsindən istifadə edin.
                 </p>
               </div>}
               {editExam?.kind !== "graded" && <div>

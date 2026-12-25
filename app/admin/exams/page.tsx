@@ -6,7 +6,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import ExamsClient from "./ExamsClient";
 import { canManageExams } from "@/lib/rbac";
-import { categoryTotals, examCategoryCounts } from "@/lib/exam-categories";
+import { categoryTotals, examCategoryCounts, examTopicCounts } from "@/lib/exam-categories";
 
 export default async function AdminExamsPage() {
   const session = await auth();
@@ -52,9 +52,10 @@ export default async function AdminExamsPage() {
   const allGroups = await db.select().from(groups).orderBy(asc(groups.name));
 
   const isTeacher = session.user.role === "teacher";
-  const [categories, catCounts] = await Promise.all([
+  const [categories, catCounts, topicCounts] = await Promise.all([
     categoryTotals(isTeacher ? session.user.id : null),
     examCategoryCounts(allExams.map((e) => e.id)),
+    examTopicCounts(allExams.map((e) => e.id)),
   ]);
 
   // students an exam can be sent to (a teacher: their own students)
@@ -68,6 +69,7 @@ export default async function AdminExamsPage() {
     targetUsers: parseIds(e.targetUsers),
     questionCount: e.kind === "graded" ? (itemCount[e.id] ?? 0) : (countMap[e.id] ?? 0),
     categoryCounts: catCounts[e.id] ?? {},
+    topicCounts: topicCounts[e.id] ?? {},
   }));
 
   return (

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { exams, examQuestions, questions } from "@/lib/schema";
-import { applyExamCategories } from "@/lib/exam-categories";
+import { applyExamCategories, applyExamTopics } from "@/lib/exam-categories";
 import { eq, asc, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -28,6 +28,9 @@ const updateSchema = z.object({
   questionIds: z.array(z.number().int().positive()).optional(),
   addCategories: z.array(z.string().min(1).max(100)).max(50).optional(),
   removeCategories: z.array(z.string().min(1).max(100)).max(50).optional(),
+  // "Category|lecture": one lecture of a category
+  addTopics: z.array(z.string().min(3).max(110)).max(500).optional(),
+  removeTopics: z.array(z.string().min(3).max(110)).max(500).optional(),
   targetUsers: z.array(z.string().min(1)).max(500).optional(),
   passPct: z.number().int().min(1).max(100).nullable().optional(),
 });
@@ -87,7 +90,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const parsed = updateSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Məlumatlar düzgün deyil" }, { status: 400 });
 
-  const { questionIds, addCategories = [], removeCategories = [], ...examData } = parsed.data;
+  const { questionIds, addCategories = [], removeCategories = [], addTopics = [], removeTopics = [], ...examData } = parsed.data;
   const updates: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(examData)) {
     if (v === undefined) continue;
@@ -108,6 +111,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   if (exam.kind !== "graded" && (addCategories.length > 0 || removeCategories.length > 0)) {
     await applyExamCategories(id, addCategories, removeCategories, session.user.role === "teacher" ? session.user.id : null);
+  }
+  if (exam.kind !== "graded" && (addTopics.length > 0 || removeTopics.length > 0)) {
+    await applyExamTopics(id, addTopics, removeTopics, session.user.role === "teacher" ? session.user.id : null);
   }
 
   revalidatePath("/admin/exams");

@@ -3,7 +3,7 @@ import { pendingSurveyCount } from "@/lib/surveys";
 import { passPctLookupAll, validPassPct } from "@/lib/pass";
 import { db } from "@/lib/db";
 import { examAttempts, examSessions, examQuestions, exams, questions, users } from "@/lib/schema";
-import { eq, desc, and, isNull, inArray } from "drizzle-orm";
+import { eq, desc, and, isNull, inArray, sql } from "drizzle-orm";
 import { listClassicExamsForGroup, examWindowState } from "@/lib/exam-start";
 import { fmtDateTime } from "@/lib/format";
 import { countGroups, EXAM_MAX_SCORE } from "@/lib/exam-pick";
@@ -36,7 +36,7 @@ async function getExamCards(userId: string, groupId: string | null, activeExamId
     const list = await listClassicExamsForGroup(groupId, userId);
     if (list.length === 0) return [];
     const ids = list.map((e) => e.id);
-    const rows = await db.select({ examId: examQuestions.examId, id: questions.id, similarGroup: questions.similarGroup })
+    const rows = await db.select({ examId: examQuestions.examId, id: questions.id, similarGroup: questions.similarGroup, lecture: sql<string>`${questions.category} || '|' || ${questions.lectureId}` })
       .from(examQuestions)
       .innerJoin(questions, eq(examQuestions.questionId, questions.id))
       .where(and(inArray(examQuestions.examId, ids), isNull(questions.deletedAt)));
