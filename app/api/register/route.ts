@@ -9,7 +9,7 @@ import { newPassword, passwordIssue } from "@/lib/password-rules";
 import { publicFormLimit, clientIp } from "@/lib/rate-limit";
 import { verifyCaptcha, CAPTCHA_ERROR } from "@/lib/captcha";
 import { mailConfigured, sendMail, confirmEmail } from "@/lib/mailer";
-import { newToken, siteUrl } from "@/lib/tokens";
+import { newToken, siteUrl, CONFIRM_HOURS } from "@/lib/tokens";
 
 const ALLOWED_REGISTER_ROLES = ["student", "teacher"] as const;
 
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
     isStudent: role === "student" ? isStudent : false,
     emailVerified,
     emailConfirmHash: confirm?.hash ?? null,
-    emailConfirmExpires: confirm ? new Date(Date.now() + 7 * 24 * 3600 * 1000) : null,
+    emailConfirmExpires: confirm ? new Date(Date.now() + CONFIRM_HOURS * 3600 * 1000) : null,
   }).returning({ id: users.id });
 
   let requiresConfirmation = false;

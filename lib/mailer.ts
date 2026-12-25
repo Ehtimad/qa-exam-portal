@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { CONFIRM_HOURS } from "./tokens";
 
 // SMTP settings come from environment variables (Vercel → Settings → Environment Variables).
 // Gmail: SMTP_HOST=smtp.gmail.com, SMTP_PORT=465, SMTP_USER=<gmail>, SMTP_PASS=<16-char app password>.
@@ -58,7 +59,7 @@ function actionEmail(title: string, intro: string, button: string, url: string, 
 
 export function confirmEmail(name: string, url: string) {
   return actionEmail("E-poçtunuzu təsdiqləyin", `Salam, ${name}! QA imtahan portalında qeydiyyatı bitirmək üçün e-poçtunuzu təsdiqləyin.`,
-    "E-poçtu təsdiqlə", url, "Link 7 gün etibarlıdır. Qeydiyyatdan siz keçməmisinizsə, bu məktubu nəzərə almayın.");
+    "E-poçtu təsdiqlə", url, `Link ${CONFIRM_HOURS} saat etibarlıdır. Vaxtı keçsə, giriş səhifəsindən yenisini istəyin. Qeydiyyatdan siz keçməmisinizsə, bu məktubu nəzərə almayın.`);
 }
 
 export function resetEmail(name: string, url: string) {

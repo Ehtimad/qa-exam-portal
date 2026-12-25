@@ -4,7 +4,7 @@ import { users } from "@/lib/schema";
 import { eq, sql, isNull, and, isNotNull } from "drizzle-orm";
 import { publicFormLimit, clientIp } from "@/lib/rate-limit";
 import { mailConfigured, sendMail, confirmEmail } from "@/lib/mailer";
-import { newToken, siteUrl } from "@/lib/tokens";
+import { newToken, siteUrl, CONFIRM_HOURS } from "@/lib/tokens";
 
 // A new confirmation link. The answer is the same whether the address exists or not.
 export async function POST(req: NextRequest) {
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   if (!u) return done;
 
   const t = newToken();
-  await db.update(users).set({ emailConfirmHash: t.hash, emailConfirmExpires: new Date(Date.now() + 7 * 24 * 3600 * 1000) }).where(eq(users.id, u.id));
+  await db.update(users).set({ emailConfirmHash: t.hash, emailConfirmExpires: new Date(Date.now() + CONFIRM_HOURS * 3600 * 1000) }).where(eq(users.id, u.id));
   const msg = confirmEmail(u.name ?? "", `${siteUrl(req.nextUrl.origin)}/auth/confirm?token=${t.token}`);
   await sendMail(u.email, msg.subject, msg.html, msg.text).catch((e) => console.error("[resend] mail failed", e));
   return done;

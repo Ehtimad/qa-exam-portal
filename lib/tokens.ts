@@ -15,3 +15,6 @@ export function hashToken(token: string): string {
 export function siteUrl(fallbackOrigin: string): string {
   return (process.env.AUTH_URL || process.env.NEXT_PUBLIC_SITE_URL || fallbackOrigin).replace(/\/+$/, "");
 }
+
+/** How long an e-mail confirmation link stays valid (a new one can be sent from the sign-in page). */
+export const CONFIRM_HOURS = 24;
