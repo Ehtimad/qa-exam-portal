@@ -1,3 +1,5 @@
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
@@ -148,6 +150,9 @@ const nextAuth = NextAuth({
           .from(users).where(eq(users.id, token.id as string)).limit(1);
         if (!row || row.blocked || row.deletedAt) return null;
         token.mustChangePassword = !!row.must;
+        // The edge middleware reads only the cookie: a role changed since sign-in must
+        // be signed in again, or the middleware and the page send each other back and forth.
+        if (!user && trigger !== "update" && row.role !== token.role) token.stale = true;
         token.role = row.role;
         token.groupId = row.groupId ?? undefined;
         token.checkedAt = now;
@@ -161,6 +166,7 @@ const nextAuth = NextAuth({
         session.user.groupId = token.groupId as string | undefined;
         session.user.impersonatedBy = token.impersonatedBy as string | undefined;
         session.user.mustChangePassword = !!token.mustChangePassword;
+        session.user.stale = !!token.stale;
       }
       return session;
     },
@@ -185,6 +191,7 @@ declare module "next-auth" {
       groupName?: string | null;
       impersonatedBy?: string | null;
       mustChangePassword?: boolean;
+      stale?: boolean;
     };
   }
 }
@@ -200,5 +207,23 @@ export async function auth() {
   // cold start cut it off, the first request finishes it (free once it is done).
   await initDatabase().catch((e) => console.error("[init-db]", e));
   const [session] = await Promise.all([nextAuth.auth(), loadSettings()]);
-  return session;
+  if (!session?.user || session.user.stale) await resetIfStalePage(!!session?.user);
+  return session?.user?.stale ? null : session;
+}
+
+const SESSION_COOKIES = ["authjs.session-token", "__Secure-authjs.session-token"];
+
+/**
+ * A page request with a session cookie the server no longer accepts (deleted or
+ * blocked account, changed role): the cookie is cleared by /api/session/reset and the
+ * user signs in again. API requests just get no session, as before.
+ */
+async function resetIfStalePage(hasUser: boolean) {
+  let hasCookie = hasUser, isPage = false;
+  try {
+    const [c, h] = await Promise.all([cookies(), headers()]);
+    hasCookie ||= c.getAll().some((k) => SESSION_COOKIES.some((n) => k.name === n || k.name.startsWith(`${n}.`)));
+    isPage = h.get("rsc") === "1" || (h.get("accept") ?? "").includes("text/html");
+  } catch { return; } // outside a request
+  if (hasCookie && isPage) redirect("/api/session/reset");
 }

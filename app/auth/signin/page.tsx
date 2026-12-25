@@ -18,6 +18,7 @@ const NOTICES: Record<string, string> = {
   "registered=1": "Qeydiyyat tamamlandı. Hesabınız müəllim və ya admin təsdiqindən sonra açılacaq.",
   "registered=3": "Qeydiyyat tamamlandı. Poçtunuza təsdiq linki göndərdik: əvvəlcə e-poçtu təsdiqləyin.",
   "reset=1": "Şifrəniz yeniləndi. Yeni şifrə ilə daxil olun.",
+  "expired=1": "Hesabınızda dəyişiklik oldu (rol, blok və ya silinmə). Yenidən daxil olun.",
 };
 
 export default function SignInPage() {
