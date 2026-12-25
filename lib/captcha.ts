@@ -4,8 +4,11 @@
 //   TURNSTILE_SECRET_KEY            (server only)
 // With only one of them the check stays off, so a half-done setup never locks anyone out.
 
+// a pasted key often carries a space or a line break: never let that break the check
+const secret = () => (process.env.TURNSTILE_SECRET_KEY ?? "").trim();
+
 export function captchaEnabled(): boolean {
-  return !!(process.env.TURNSTILE_SECRET_KEY && process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+  return !!(secret() && (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "").trim());
 }
 
 /** true when the token is a fresh, valid answer (or when the check is off). */
@@ -13,12 +16,14 @@ export async function verifyCaptcha(token: unknown, ip?: string): Promise<boolea
   if (!captchaEnabled()) return true;
   if (typeof token !== "string" || token.length < 10 || token.length > 4096) return false;
   try {
-    const body = new URLSearchParams({ secret: process.env.TURNSTILE_SECRET_KEY!, response: token });
+    const body = new URLSearchParams({ secret: secret(), response: token });
     if (ip && ip !== "unknown") body.set("remoteip", ip);
     const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       method: "POST", body, signal: AbortSignal.timeout(8000),
     });
-    const data = (await res.json()) as { success?: boolean };
+    const data = (await res.json()) as { success?: boolean; "error-codes"?: string[]; hostname?: string };
+    // the reason shows in the Vercel logs (invalid-input-secret = wrong secret key, …)
+    if (data.success !== true) console.warn("[captcha] refused", data["error-codes"] ?? [], data.hostname ?? "");
     return data.success === true;
   } catch (e) {
     console.error("[captcha] verify failed", e);
