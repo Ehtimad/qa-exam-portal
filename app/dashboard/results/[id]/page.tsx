@@ -1,5 +1,7 @@
 import { auth } from "@/lib/auth";
 import { passPctFor } from "@/lib/pass";
+import { parseProctor } from "@/lib/proctor";
+import { openReopen } from "@/lib/exam-finish";
 import { db } from "@/lib/db";
 import { examAttempts, exams } from "@/lib/schema";
 import { eq, and } from "drizzle-orm";
@@ -20,6 +22,9 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
     .limit(1);
 
   if (!attempt) notFound();
+  // opened again by the teacher: the answers are not shown until it is handed in again
+  const reopen = await openReopen(attempt.id);
+  if (reopen) redirect(reopen.examId ? `/exam?id=${reopen.examId}` : "/exam");
 
   const [exam] = attempt.examId
     ? await db.select({ title: exams.title }).from(exams).where(eq(exams.id, attempt.examId)).limit(1)
@@ -28,6 +33,7 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
   const pct = Math.round((attempt.score / attempt.maxScore) * 100);
   const passPct = await passPctFor(attempt.examId);
   const passed = pct >= passPct;
+  const closedBy = parseProctor(attempt.proctor).closedBy;
 
   const dur = attempt.duration
     ? `${Math.floor(attempt.duration / 60)} dəq ${attempt.duration % 60} san`
@@ -43,6 +49,13 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
       </nav>
 
       <div className="max-w-4xl mx-auto px-4 py-8">
+        {closedBy && (
+          <div className="mb-4 p-3 rounded-lg border border-amber-300 bg-amber-50 text-sm text-amber-900">
+            {closedBy === "time"
+              ? "İmtahanın vaxtı bitdi və imtahan avtomatik bağlandı. Vaxt bitənə qədər seçdiyiniz cavablar qeydə alındı."
+              : "Müəllim imtahanı dayandırdı. O ana qədər seçdiyiniz cavablar qeydə alındı."}
+          </div>
+        )}
         {/* Summary */}
         <div className="card mb-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

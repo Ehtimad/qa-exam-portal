@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { closeExpired } from "@/lib/exam-finish";
 import { pendingSurveyCount } from "@/lib/surveys";
 import { passPctLookupAll, validPassPct } from "@/lib/pass";
 import { db } from "@/lib/db";
@@ -70,6 +71,8 @@ async function getExamCards(userId: string, groupId: string | null, activeExamId
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const session = await auth();
   if (!session) redirect("/auth/signin");
+  // an exam whose time ran out while the student was away is closed with the saved answers
+  await closeExpired({ userId: session.user.id });
 
   const [userRow] = await db.select({ groupId: users.groupId }).from(users).where(eq(users.id, session.user.id)).limit(1);
   const groupId = userRow?.groupId ?? null;

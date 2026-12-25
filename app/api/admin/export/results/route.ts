@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { passPctLookupAll } from "@/lib/pass";
-import { parseProctor } from "@/lib/proctor";
+import { parseProctor, closedLabel } from "@/lib/proctor";
+import { unansweredCount } from "@/lib/attempt-view";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { examAttempts, users } from "@/lib/schema";
@@ -24,6 +25,8 @@ export async function GET() {
       score: examAttempts.score,
       maxScore: examAttempts.maxScore,
       correctAnswers: examAttempts.correctAnswers,
+      answers: examAttempts.answers,
+      questionOrder: examAttempts.questionOrder,
       totalQuestions: examAttempts.totalQuestions,
       tabSwitches: examAttempts.tabSwitches,
       proctor: examAttempts.proctor,
@@ -37,7 +40,7 @@ export async function GET() {
     .leftJoin(users, eq(examAttempts.userId, users.id))
     .orderBy(desc(examAttempts.completedAt));
 
-  const rows = attempts.map((a) => ({
+  const rows = attempts.map((a) => { const un = unansweredCount(a.questionOrder, a.answers); const p = parseProctor(a.proctor); return {
     "Ad Soyad": a.userName ?? "–",
     "E-poçt": a.userEmail ?? "–",
     "Qrup": a.groupName ?? "–",
@@ -46,15 +49,19 @@ export async function GET() {
     "Faiz (%)": Math.round((a.score / a.maxScore) * 100),
     "Nəticə": Math.round((a.score / a.maxScore) * 100) >= passOf(a.examId) ? "Keçdi" : "Kəsildi",
     "Düzgün Cavab": a.correctAnswers,
+    "Səhv/qismən": un === null ? "–" : a.totalQuestions - a.correctAnswers - un,
+    "Cavablandırılmayıb": un ?? "–",
     "Ümumi Sual": a.totalQuestions,
     "Tab Keçid": a.tabSwitches,
     "Tam ekrandan çıxma": parseProctor(a.proctor).fullscreenExits,
     "Kopyalama cəhdi": parseProctor(a.proctor).copyAttempts,
-    "Sürətli cavab (sual)": parseProctor(a.proctor).fastAnswers.length,
+    "Sürətli cavab (sual)": p.fastAnswers.length,
+    "Səhifədən çıxma": p.pageExits,
+    "Bağlanma": closedLabel(p.closedBy),
     "Müddət (dəq)": a.duration ? Math.round(a.duration / 60) : "–",
     "Tarix": new Date(a.completedAt).toLocaleDateString("az-AZ"),
     "Saat": new Date(a.completedAt).toLocaleTimeString("az-AZ"),
-  }));
+  }; });
 
   const ws = XLSX.utils.json_to_sheet(rows);
   const wb = XLSX.utils.book_new();

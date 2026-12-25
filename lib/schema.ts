@@ -145,6 +145,12 @@ export const examSessions = pgTable("exam_sessions", {
   startedAt:      timestamp("started_at").notNull().defaultNow(),
   lastActiveAt:   timestamp("last_active_at").notNull().defaultNow(),
   status:         text("status").notNull().default("in_progress"),
+  // the moment the exam closes by itself (start + time limit, never past the exam's end); null = no limit
+  deadlineAt:     timestamp("deadline_at", { withTimezone: true }),
+  // set while the student is away from the exam page (closed the tab, left with «Sonra davam et»)
+  leftAt:         timestamp("left_at", { withTimezone: true }),
+  // a handed-in attempt opened again by staff: handing in updates that attempt
+  reopenAttemptId: text("reopen_attempt_id"),
 });
 
 // ─── EXAM ATTEMPTS ───────────────────────────────────────────────────────

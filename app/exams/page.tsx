@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { closeExpired } from "@/lib/exam-finish";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function MyExamsPage() {
   const session = await auth();
   if (!session) redirect("/auth/signin");
+  await closeExpired({ userId: session.user.id });
 
   // Only exams this student was explicitly given access to.
   const rows = await db.select({

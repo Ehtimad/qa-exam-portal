@@ -9,6 +9,7 @@ import { eq, and, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { proctorSchema, parseProctor, mergeProctor } from "@/lib/proctor";
 import { logActivity } from "@/lib/activity";
+import { finishSession, GRACE_SECONDS } from "@/lib/exam-finish";
 
 const schema = z.object({
   answers: z.record(z.string(), z.array(z.number())).optional(),
@@ -34,30 +35,36 @@ export async function POST(req: NextRequest) {
     .where(and(eq(examSessions.userId, userId), eq(examSessions.status, "in_progress")))
     .limit(1);
 
+  if (examSession) {
+    // each exam is handed in once (a reopened one updates its own attempt)
+    if (!examSession.reopenAttemptId && await hasAttempt(userId, examSession.examId ?? null)) {
+      return NextResponse.json({ error: "Siz bu imtahanda artıq iştirak etmisiniz" }, { status: 409 });
+    }
+    // past the deadline: only the answers saved in time count
+    const late = !!examSession.deadlineAt && Date.now() > examSession.deadlineAt.getTime() + GRACE_SECONDS * 1000;
+    const done = await finishSession(examSession.id, late
+      ? { closedBy: "time" }
+      : {
+          answers: parsed.data.answers, tabSwitches: parsed.data.tabSwitches, proctor: parsed.data.proctor,
+          duration: parsed.data.duration, actor: { id: userId, email: session.user.email },
+        });
+    if (!done) return NextResponse.json({ error: "İmtahan artıq bağlanıb" }, { status: 409 });
+    return NextResponse.json({ ...done, late }, { status: 201 });
+  }
+
   let questionOrder: number[];
   let optionOrders: Record<string, number[]>;
   let answers: Record<string, number[]>;
   let tabSwitches: number;
   let proctor = mergeProctor(parseProctor(null), parsed.data.proctor);
-  let sessionId: string | null = null;
-  let examId: string | null = null;
 
-  // each exam is handed in once
-  if (await hasAttempt(userId, examSession?.examId ?? null)) {
+  const examId: string | null = null;
+  const sessionId: string | null = null;
+  // Legacy path: no session (old-style direct submission)
+  if (await hasAttempt(userId, null)) {
     return NextResponse.json({ error: "Siz bu imtahanda artıq iştirak etmisiniz" }, { status: 409 });
   }
-
-  if (examSession) {
-    sessionId = examSession.id;
-    examId = examSession.examId;
-    questionOrder = JSON.parse(examSession.questionOrder);
-    optionOrders = JSON.parse(examSession.optionOrders);
-    // Merge session answers with any final answers sent in body
-    answers = { ...JSON.parse(examSession.answers), ...(parsed.data.answers ?? {}) };
-    // the browser sends its running total: the larger of the two counts
-    tabSwitches = Math.max(examSession.tabSwitches, parsed.data.tabSwitches ?? 0);
-    proctor = mergeProctor(parseProctor(examSession.proctor), parsed.data.proctor);
-  } else {
+  {
     // Legacy path: no session (old-style direct submission)
     if (!parsed.data.answers) return NextResponse.json({ error: "Cavablar tapılmadı" }, { status: 400 });
     answers = parsed.data.answers;

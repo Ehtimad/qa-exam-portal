@@ -69,8 +69,25 @@ export function scoreRows(rows: Row[], optionOrders: Record<string, number[]>, a
       given,
       earned: round(earned * factor),
       points: round(q.points * factor),
-      status: earned === q.points ? "correct" : earned > 0 ? "partial" : "wrong",
+      // no option picked: not answered, kept apart from a wrong answer (both give 0 points)
+      status: given.length === 0 ? "unanswered" : earned === q.points ? "correct" : earned > 0 ? "partial" : "wrong",
     } as const;
   });
 }
 
+/** How many questions of an attempt were right, partly right, wrong and left unanswered. */
+export function countStatuses(scored: { status: "correct" | "partial" | "wrong" | "unanswered" }[]) {
+  const c = { correct: 0, partial: 0, wrong: 0, unanswered: 0 };
+  for (const r of scored) c[r.status]++;
+  return c;
+}
+
+/** Unanswered questions of an attempt, from its stored answers alone. */
+export function unansweredCount(questionOrder: string | null, answers: string): number | null {
+  if (!questionOrder) return null;
+  try {
+    const order: number[] = JSON.parse(questionOrder);
+    const a: Record<string, number[]> = JSON.parse(answers);
+    return order.filter((id) => !(a[String(id)]?.length)).length;
+  } catch { return null; }
+}

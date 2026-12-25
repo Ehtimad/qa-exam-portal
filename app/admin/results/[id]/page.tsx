@@ -2,11 +2,11 @@ import { auth } from "@/lib/auth";
 import { passPctFor } from "@/lib/pass";
 import { parseProctor, proctorFlags } from "@/lib/proctor";
 import { db } from "@/lib/db";
-import { examAttempts, users } from "@/lib/schema";
-import { eq } from "drizzle-orm";
+import { examAttempts, examSessions, users } from "@/lib/schema";
+import { and, eq, inArray } from "drizzle-orm";
 import { redirect, notFound } from "next/navigation";
 import AttemptBreakdown from "@/components/AttemptBreakdown";
-import { ResetAttemptButton } from "../ResetButton";
+import { ResetAttemptButton, ReopenAttemptButton } from "../ResetButton";
 
 export default async function AdminResultDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -39,6 +39,9 @@ export default async function AdminResultDetailPage({ params }: { params: Promis
     .limit(1);
 
   if (!attempt) notFound();
+  // opened again and not handed in yet
+  const [reopenRow] = await db.select({ deadlineAt: examSessions.deadlineAt }).from(examSessions)
+    .where(and(eq(examSessions.reopenAttemptId, attempt.id), inArray(examSessions.status, ["in_progress", "abandoned"]))).limit(1);
 
   const pct = Math.round((attempt.score / attempt.maxScore) * 100);
   const passPct = await passPctFor(attempt.examId);
@@ -83,6 +86,7 @@ export default async function AdminResultDetailPage({ params }: { params: Promis
                     Sertifikat
                   </a>
                 )}
+                <ReopenAttemptButton attemptId={attempt.id} openUntil={reopenRow?.deadlineAt ? new Date(reopenRow.deadlineAt).toISOString() : null} />
                 <ResetAttemptButton attemptId={attempt.id} />
               </div>
             </div>

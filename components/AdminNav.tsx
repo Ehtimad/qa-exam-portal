@@ -29,6 +29,7 @@ export default async function AdminNav({ current }: { current?: string }) {
     { label: "İmtahan", links: [
       { href: "/admin/exams",          label: "İmtahanlar",    show: canManageExams(role) },
       { href: "/admin/questions",      label: "Suallar",       show: canManageQuestions(role) },
+      { href: "/admin/live",           label: "Canlı imtahanlar", show: canManageExams(role) },
     ] },
     { label: "Nəticələr", links: [
       { href: "/admin/results",        label: "Nəticələr",     show: canViewResults(role) },

@@ -2,6 +2,7 @@ import { db } from "./db";
 import { exams, examQuestions, questions, questionGroups, examAttempts, examSessions } from "./schema";
 import { and, eq, or, isNull, inArray, asc, desc, gte, sql } from "drizzle-orm";
 import { pickQuestions } from "./exam-pick";
+import { closeExpired, deadlineFor, ensureDeadline } from "./exam-finish";
 import { parseIds } from "./targets";
 
 type Exam = typeof exams.$inferSelect;
@@ -115,7 +116,7 @@ export async function buildClassicSession(groupId: string | null, exam: Exam | n
 
 export type StartResult =
   | { ok: true; session: typeof examSessions.$inferSelect; exam: Exam | null; resumed: boolean }
-  | { ok: false; status: number; error: string };
+  | { ok: false; status: number; error: string; closedAttemptId?: string };
 
 /**
  * Resume the user's unfinished exam, or start the requested one.
@@ -123,13 +124,19 @@ export type StartResult =
  * Without examId the first open exam the user has not taken is started.
  */
 export async function startOrResumeClassic(user: { id: string; groupId: string | null }, examId?: string | null): Promise<StartResult> {
+  // an exam whose time ran out while the student was away is closed now, with the saved answers
+  const closed = await closeExpired({ userId: user.id });
+  if (closed.length > 0) {
+    return { ok: false, status: 410, error: "İmtahanın vaxtı bitdi: cavablarınız qeydə alındı", closedAttemptId: closed[0].attemptId };
+  }
+
   const [existing] = await db.select().from(examSessions)
     .where(and(eq(examSessions.userId, user.id), eq(examSessions.status, "in_progress")))
     .limit(1);
 
   if (existing) {
     const [exam] = existing.examId ? await db.select().from(exams).where(eq(exams.id, existing.examId)).limit(1) : [];
-    if (!examId || examId === existing.examId) return { ok: true, session: existing, exam: exam ?? null, resumed: true };
+    if (!examId || examId === existing.examId) return { ok: true, session: await ensureDeadline(existing, exam), exam: exam ?? null, resumed: true };
     return { ok: false, status: 409, error: `Əvvəlcə yarımçıq imtahanı bitirin${exam ? `: «${exam.title}»` : ""}` };
   }
 
@@ -166,7 +173,7 @@ export async function startOrResumeClassic(user: { id: string; groupId: string |
   if (left) {
     const [session] = await db.update(examSessions).set({ status: "in_progress", lastActiveAt: new Date() })
       .where(eq(examSessions.id, left.id)).returning();
-    return { ok: true, session, exam, resumed: true };
+    return { ok: true, session: await ensureDeadline(session, exam), exam, resumed: true };
   }
 
   const built = await buildClassicSession(user.groupId, exam);
@@ -181,6 +188,8 @@ export async function startOrResumeClassic(user: { id: string; groupId: string |
     answers: "{}",
     tabSwitches: 0,
     status: "in_progress",
+    // a fixed end: the clock keeps running when the page is closed
+    deadlineAt: deadlineFor(exam),
   }).returning();
 
   return { ok: true, session, exam, resumed: false };

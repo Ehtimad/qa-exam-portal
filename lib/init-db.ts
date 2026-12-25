@@ -5,7 +5,7 @@ let initialized = false;
 
 // Bump this whenever the migrations below change. A database already at this
 // version skips the whole migration list (2 quick queries instead of ~160).
-const INIT_VERSION = "v24-1";
+const INIT_VERSION = "v25-1";
 
 let running: Promise<void> | null = null;
 
@@ -453,6 +453,10 @@ async function addRecentColumns(sql: Sql, early = false) {
     () => sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS email_confirm_expires TIMESTAMPTZ`,
     () => sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_hash TEXT`,
     () => sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_expires TIMESTAMPTZ`,
+    // v25: a fixed deadline on the server, leaving the page, reopening a handed-in exam
+    () => sql`ALTER TABLE exam_sessions ADD COLUMN IF NOT EXISTS deadline_at TIMESTAMPTZ`,
+    () => sql`ALTER TABLE exam_sessions ADD COLUMN IF NOT EXISTS left_at TIMESTAMPTZ`,
+    () => sql`ALTER TABLE exam_sessions ADD COLUMN IF NOT EXISTS reopen_attempt_id TEXT`,
   ];
   for (const step of steps) {
     try { await step(); } catch (e) { if (!early) throw e; }

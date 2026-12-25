@@ -2,6 +2,7 @@ import { db } from "./db";
 import { examAttempts, exams, users } from "./schema";
 import { eq } from "drizzle-orm";
 import { canExportResults } from "./rbac";
+import { openReopen } from "./exam-finish";
 
 type Sess = { user: { id: string; role: string; name?: string | null } };
 
@@ -22,6 +23,8 @@ export async function getAttemptForPdf(id: string, session: Sess) {
   const isStaffViewer = canExportResults(session.user.role);
   const isOwnTeacher = session.user.role === "teacher" && row.teacherId === session.user.id;
   if (!isOwner && !isStaffViewer && !isOwnTeacher) return null;
+  // the student's own result stays closed while the teacher has the exam reopened
+  if (isOwner && !isStaffViewer && !isOwnTeacher && await openReopen(row.attempt.id)) return null;
 
   return {
     attempt: row.attempt, studentName: row.studentName, groupName: row.groupName,

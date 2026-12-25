@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { questions, users } from "@/lib/schema";
 import { eq, inArray } from "drizzle-orm";
 import { startOrResumeClassic } from "@/lib/exam-start";
+import { markBack, secondsLeft } from "@/lib/exam-finish";
 import { logActivity } from "@/lib/activity";
 import { scaledPoints } from "@/lib/exam-pick";
 
@@ -18,9 +19,15 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
   const [userRow] = await db.select({ groupId: users.groupId }).from(users).where(eq(users.id, session.user.id)).limit(1);
 
   const started = await startOrResumeClassic({ id: session.user.id, groupId: userRow?.groupId ?? null }, examId);
-  if (!started.ok) redirect(`/dashboard?error=${encodeURIComponent(started.error)}`);
+  if (!started.ok) {
+    // closed because the time ran out: show the result with the saved answers
+    if (started.closedAttemptId) redirect(`/dashboard/results/${started.closedAttemptId}?closed=time`);
+    redirect(`/dashboard?error=${encodeURIComponent(started.error)}`);
+  }
 
   const examSession = started.session;
+  // back on the page: no longer "away"
+  if (examSession.leftAt) await markBack(examSession.id);
   const timeLimitMinutes = started.exam?.timeLimitMinutes ?? null;
   const examTitle = started.exam?.title ?? null;
 
@@ -64,6 +71,8 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
       }}
       questions={parsedQuestions}
       timeLimitMinutes={timeLimitMinutes}
+      secondsLeft={secondsLeft(examSession.deadlineAt)}
+      reopened={!!examSession.reopenAttemptId}
       examTitle={examTitle}
     />
   );

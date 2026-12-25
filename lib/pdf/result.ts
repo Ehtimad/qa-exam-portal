@@ -16,7 +16,7 @@ export interface ResultPdfData {
   passPct: number;
   questions: {
     text: string; options: string[]; correctAnswers: number[]; explanation: string | null;
-    given: number[]; earned: number; points: number; status: "correct" | "partial" | "wrong";
+    given: number[]; earned: number; points: number; status: "correct" | "partial" | "wrong" | "unanswered";
   }[];
 }
 
@@ -95,18 +95,18 @@ export function drawResultPdf(d: ResultPdfData): jsPDF {
   if (scored.length > 0) {
     color(doc, C.ink); doc.setFont(SANS, "bold"); doc.setFontSize(12);
     doc.text("Suallar üzrə nəticə", M, y);
-    const counts = { correct: 0, partial: 0, wrong: 0 };
+    const counts = { correct: 0, partial: 0, wrong: 0, unanswered: 0 };
     scored.forEach((r) => counts[r.status]++);
     doc.setFont(SANS, "normal"); doc.setFontSize(9); color(doc, C.muted);
-    doc.text(`${counts.correct} düzgün · ${counts.partial} qismən · ${counts.wrong} səhv`, W - M, y, { align: "right" });
+    doc.text(`${counts.correct} düzgün · ${counts.partial} qismən · ${counts.wrong} səhv · ${counts.unanswered} cavablandırılmayıb`, W - M, y, { align: "right" });
     y += 5;
   }
 
   const IX = M + 12, IW = CW - 16; // inner text column of a question block
   scored.forEach(({ q, given, earned, points, status }, idx) => {
-    const c: RGB = status === "correct" ? C.green : status === "partial" ? C.amber : C.red;
-    const bg: RGB = status === "correct" ? C.greenBg : status === "partial" ? C.amberBg : C.redBg;
-    const pick = given.map((i) => q.options[i] ?? "–").join("; ") || "Cavab verilməyib";
+    const c: RGB = status === "correct" ? C.green : status === "partial" ? C.amber : status === "unanswered" ? C.faint : C.red;
+    const bg: RGB = status === "correct" ? C.greenBg : status === "partial" ? C.amberBg : status === "unanswered" ? C.bg : C.redBg;
+    const pick = given.map((i) => q.options[i] ?? "–").join("; ") || "Cavablandırılmayıb";
     const right = q.correctAnswers.map((i) => q.options[i] ?? "–").join("; ");
     const showExpl = !!q.explanation && (viewer === "staff" || status !== "correct");
 
@@ -143,7 +143,7 @@ export function drawResultPdf(d: ResultPdfData): jsPDF {
     doc.setFontSize(9);
     color(doc, C.muted); doc.setFont(SANS, "normal");
     doc.text(viewer === "student" ? "Sizin cavab" : "Tələbənin cavabı", IX, ty);
-    color(doc, status === "correct" ? C.green : status === "partial" ? C.amber : C.red); doc.setFont(SANS, "semibold");
+    color(doc, c); doc.setFont(SANS, "semibold");
     doc.text(pLines, IX + 28, ty); ty += pLines.length * LH;
     if (rLines.length) {
       ty += 1.5;

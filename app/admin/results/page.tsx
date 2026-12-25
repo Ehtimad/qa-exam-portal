@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { closeExpired } from "@/lib/exam-finish";
 import { passPctLookupAll } from "@/lib/pass";
 import { parseProctor } from "@/lib/proctor";
 import { proctorFlags } from "@/lib/proctor";
@@ -21,6 +22,8 @@ export default async function AdminResultsPage({
 }) {
   const session = await auth();
   if (!session || !canViewResults(session.user.role)) redirect("/admin");
+  // exams whose time ran out are closed first, so their results are in the list
+  await closeExpired();
 
   const { q = "", group = "", exam = "", result = "", page: pageStr = "1", perPage: perPageStr = "25" } = await searchParams;
   const page = Math.max(1, parseInt(pageStr, 10));

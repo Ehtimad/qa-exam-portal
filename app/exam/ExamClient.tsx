@@ -27,12 +27,21 @@ interface Props {
   session: SessionData;
   questions: DBQuestion[];
   timeLimitMinutes: number | null;
+  /** seconds until the server closes the exam (null: no deadline) */
+  secondsLeft?: number | null;
+  /** staff opened a handed-in exam again for corrections */
+  reopened?: boolean;
   examTitle?: string | null;
 }
 
-export default function ExamClient({ session, questions, timeLimitMinutes, examTitle }: Props) {
+export default function ExamClient({ session, questions, timeLimitMinutes, secondsLeft = null, reopened = false, examTitle }: Props) {
   const router = useRouter();
-  const startTime = useRef(Date.now());
+  // the deadline in this browser's clock, from the seconds the server counted
+  const deadline = useRef<number | null>(secondsLeft !== null ? Date.now() + secondsLeft * 1000 : null);
+  // the first render shows the server's own number, so server and browser HTML match
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
+    const startTime = useRef(Date.now());
   const tabSwitches = useRef(session.tabSwitches);
   const saveTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const heartbeatTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -93,19 +102,35 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
   answersRef.current = answers;
   elapsedRef.current = elapsed;
 
-  const saveBody = () => JSON.stringify({
+  const saveBody = (left = false) => JSON.stringify({
     answers: answersRef.current, tabSwitches: tabSwitches.current, elapsedSeconds: elapsedRef.current,
-    proctor: proctor.current,
+    proctor: proctor.current, ...(left ? { left: true } : {}),
   });
 
+  // the exam was closed on the server (time over, or the teacher stopped it): show the result
+  const closedRef = useRef(false);
+  const onClosed = useCallback((attemptId: string | null) => {
+    if (closedRef.current) return;
+    closedRef.current = true;
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    router.push(attemptId ? `/dashboard/results/${attemptId}?closed=1` : "/dashboard");
+    router.refresh();
+  }, [router]);
+
   // Saves answers and the time used so far, so the exam continues where it stopped.
-  const doSave = useCallback(async () => {
-    await fetch("/api/exam/save", {
+  const doSave = useCallback(async (left = false) => {
+    if (closedRef.current) return;
+    const res = await fetch("/api/exam/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: saveBody(),
+      body: saveBody(left),
       keepalive: true,
-    }).catch(() => {});
+    }).catch(() => null);
+    if (!res || left) return;
+    const d = await res.json().catch(() => null);
+    if (d?.closed) { onClosed(d.attemptId ?? null); return; }
+    // keep the clock in step with the server (sleep, a changed computer clock)
+    if (typeof d?.secondsLeft === "number") deadline.current = Date.now() + d.secondsLeft * 1000;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -118,7 +143,8 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
   // save when the page is closed or reloaded
   useEffect(() => {
     const onLeave = () => {
-      navigator.sendBeacon?.("/api/exam/save", new Blob([saveBody()], { type: "application/json" }));
+      if (closedRef.current) return;
+      navigator.sendBeacon?.("/api/exam/save", new Blob([saveBody(true)], { type: "application/json" }));
     };
     window.addEventListener("pagehide", onLeave);
     return () => window.removeEventListener("pagehide", onLeave);
@@ -201,10 +227,12 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Auto-submit when time limit reached
+  // Auto-submit when the deadline is reached (the server closes it anyway)
+  const autoSent = useRef(false);
   useEffect(() => {
-    if (!timeLimitMinutes) return;
-    if (elapsed >= timeLimitMinutes * 60) {
+    if (deadline.current === null || autoSent.current) return;
+    if (Date.now() >= deadline.current) {
+      autoSent.current = true;
       handleSubmit();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -221,9 +249,19 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ answers, tabSwitches: tabSwitches.current, duration, proctor: proctor.current }),
-    });
+    }).catch(() => null);
 
+    if (!res) { setSubmitError("İnternet bağlantısı yoxdur. Yenidən cəhd edin."); setSubmitting(false); autoSent.current = false; return; }
+    if (res.status === 409) {
+      // already closed on the server (time over or stopped): go to the result
+      const d = await fetch("/api/exam/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: saveBody() })
+        .then((r) => r.json()).catch(() => null);
+      closedRef.current = false;
+      onClosed(d?.attemptId ?? null);
+      return;
+    }
     if (res.ok) {
+      closedRef.current = true;
       const data = await res.json();
       if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
       router.push(`/dashboard/results/${data.attemptId}`);
@@ -238,13 +276,14 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
   // Leave now and continue later: answers and the remaining time are kept,
   // the clock stands still until the student opens the exam again.
   async function handleExit() {
-    const left = timeLimitMinutes ? Math.max(0, timeLimitMinutes * 60 - elapsedRef.current) : null;
+    const left = deadline.current !== null ? Math.max(0, Math.floor((deadline.current - Date.now()) / 1000)) : null;
     const msg = left !== null
-      ? `İmtahandan çıxıb sonra davam etmək istəyirsiniz? Cavablarınız saxlanılır, qalan vaxt (${Math.floor(left / 60)} dəq) yerində qalır.`
-      : "İmtahandan çıxıb sonra davam etmək istəyirsiniz? Cavablarınız saxlanılır.";
+      ? `İmtahandan çıxmaq istəyirsiniz? Cavablarınız saxlanılır, amma VAXT DAYANMIR: ${Math.floor(left / 60)} dəqiqə sonra imtahan özü bağlanacaq. Çıxışınız müəllimə görünür.`
+      : "İmtahandan çıxmaq istəyirsiniz? Cavablarınız saxlanılır, sonra davam edə bilərsiniz. Çıxışınız müəllimə görünür.";
     if (!confirm(msg)) return;
     if (saveTimer.current) clearInterval(saveTimer.current);
     await doSave();
+    await doSave(true);
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     router.push("/dashboard");
     router.refresh();
@@ -253,8 +292,8 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
   // Time display
   let timeDisplay: string;
   let timeColor = "text-blue-600";
-  if (timeLimitMinutes) {
-    const remaining = Math.max(0, timeLimitMinutes * 60 - elapsed);
+  if (deadline.current !== null) {
+    const remaining = mounted ? Math.max(0, Math.floor((deadline.current - Date.now()) / 1000)) : (secondsLeft ?? 0);
     const m = String(Math.floor(remaining / 60)).padStart(2, "0");
     const s = String(remaining % 60).padStart(2, "0");
     timeDisplay = `${m}:${s}`;
@@ -281,10 +320,13 @@ export default function ExamClient({ session, questions, timeLimitMinutes, examT
 
       <header className="bg-white border-b border-gray-200 px-4 py-3 sticky top-0 z-10">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="font-semibold text-gray-900 truncate min-w-0 flex-1 basis-full sm:basis-auto">{examTitle || "QA İmtahan"}</div>
+          <div className="font-semibold text-gray-900 truncate min-w-0 flex-1 basis-full sm:basis-auto">
+            {examTitle || "QA İmtahan"}
+            {reopened && <span className="ml-2 align-middle text-xs font-medium text-amber-800 bg-amber-100 px-2 py-0.5 rounded">Müəllim yenidən açıb: cavabları dəyişib yenidən təhvil verin</span>}
+          </div>
           <div className="flex items-center gap-2 sm:gap-4 text-sm w-full sm:w-auto">
             <span className="text-gray-500 whitespace-nowrap">{answeredCount}/{orderedQuestions.length}<span className="hidden sm:inline"> cavablandı</span></span>
-            {timeLimitMinutes && (
+            {deadline.current !== null && (
               <span className="text-xs text-gray-400 hidden sm:inline">Qalan vaxt:</span>
             )}
             <span className={`font-mono font-medium tabular-nums ${timeColor}`}>{timeDisplay}</span>
