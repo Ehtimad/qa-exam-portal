@@ -15,7 +15,7 @@ function ResetForm() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (password.length < 6) { setError("Şifrə ən az 6 simvol olmalıdır"); return; }
+    if (password.length < 8) { setError("Şifrə ən az 8 simvol olmalıdır"); return; }
     if (password !== confirm) { setError("Şifrələr uyğun deyil"); return; }
     setBusy(true); setError("");
     const res = await fetch("/api/password/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, password }) });

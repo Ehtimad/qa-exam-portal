@@ -26,6 +26,7 @@ export default async function AdminExamsPage() {
     shuffleQuestions: exams.shuffleQuestions,
     shuffleOptions: exams.shuffleOptions,
     balanceDifficulty: exams.balanceDifficulty,
+    revealAnswers: exams.revealAnswers,
     kind: exams.kind,
     createdAt: exams.createdAt,
     groupName: groups.name,

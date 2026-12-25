@@ -3,6 +3,7 @@ import { passPctFor } from "@/lib/pass";
 import { auth } from "@/lib/auth";
 import { loadAttemptQuestions, scoreRows } from "@/lib/attempt-view";
 import { getAttemptForPdf } from "@/lib/attempt-access";
+import { answersOpenFor } from "@/lib/answer-reveal";
 import { pdfResponse } from "@/lib/pdf/doc";
 import { drawResultPdf } from "@/lib/pdf/result";
 
@@ -15,7 +16,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!found) return NextResponse.json({ error: "Tapılmadı" }, { status: 404 });
   const { attempt } = found;
 
-  const { rows, optionOrders } = await loadAttemptQuestions(attempt);
+  // the right answers stay out of the student's PDF until the exam lets them be seen
+  const hide = found.viewer === "student" && !await answersOpenFor(attempt.examId);
+  const { rows, optionOrders } = hide ? { rows: [], optionOrders: {} } : await loadAttemptQuestions(attempt);
   const scored = scoreRows(rows, optionOrders, JSON.parse(attempt.answers), attempt.maxScore);
 
   const doc = drawResultPdf({

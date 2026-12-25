@@ -107,3 +107,44 @@ test("lectureOf reads the column or the L-prefix of the group", () => {
   assert.equal(lectureOf(undefined, "Lambda"), null);
   assert.equal(lectureOf(undefined, ""), null);
 });
+
+import { calculateExamScore, cleanExamAnswers } from "../lib/scoring";
+test("a repeated option never earns more than the question", () => {
+  const qs = [{ id: 1, type: "multiple", points: 5, correctAnswers: [0, 2] }, { id: 2, type: "single", points: 5, correctAnswers: [1] }];
+  const order = { "1": [0, 1, 2, 3], "2": [0, 1, 2, 3] };
+  assert.equal(calculateExamScore({ "1": [0, 2], "2": [1] }, [1, 2], order, qs).score, 10);
+  assert.equal(calculateExamScore({ "1": [0, 0, 0, 0, 0, 0], "2": [1, 1] }, [1, 2], order, qs).score, 2.5 + 5);
+});
+test("cleanExamAnswers keeps only real, unique picks of own questions", () => {
+  const order = { "1": [0, 1, 2], "2": [0, 1, 2, 3] };
+  const types = new Map([[1, "single"], [2, "multiple"]]);
+  assert.deepEqual(cleanExamAnswers({ "1": [2, 0], "2": [1, 1, 9, -1, 3], "99": [0] }, [1, 2], order, types), { "1": [2], "2": [1, 3] });
+});
+
+import { similarPairs } from "../lib/answer-similarity";
+test("similarPairs finds students with the same wrong choices", () => {
+  const qs = [1, 2, 3, 4, 5].map((id) => ({ id, type: "single", points: 1, correctAnswers: [0], options: ["a", "b", "c", "d"] }));
+  const order = [1, 2, 3, 4, 5];
+  const id = (n: number[]) => Object.fromEntries(order.map((q) => [String(q), [0, 1, 2, 3]])) as Record<string, number[]>;
+  const mk = (aid: string, uid: string, picks: number[]) => ({ id: aid, userId: uid, questionOrder: order, optionOrders: id([]),
+    answers: Object.fromEntries(order.map((q, i) => [String(q), [picks[i]]])) });
+  const pairs = similarPairs(qs, [
+    mk("A", "u1", [2, 3, 1, 0, 2]),
+    mk("B", "u2", [2, 3, 1, 0, 1]), // 3 identical wrong of 4 wrong
+    mk("C", "u3", [1, 2, 3, 0, 0]), // different wrong ones
+  ]);
+  assert.equal(pairs.length, 1);
+  assert.deepEqual([pairs[0].a, pairs[0].b, pairs[0].sameWrong], ["A", "B", 3]);
+});
+
+import { stuffingSuspect } from "../lib/graded";
+test("stuffingSuspect flags a bare keyword list, not an explanation", () => {
+  const rubric = { criteria: [
+    { label: "a", weight: 1, keywords: [["encapsulation"]] },
+    { label: "b", weight: 1, keywords: [["private"]] },
+    { label: "c", weight: 1, keywords: [["getter", "setter"]] },
+  ] };
+  assert.ok(stuffingSuspect("encapsulation private getter setter", rubric));
+  assert.ok(stuffingSuspect("encapsulation\nprivate\ngetter", rubric));
+  assert.equal(stuffingSuspect("Encapsulation sahələri private edib onlara yalnız getter və setter metodları ilə çatmağa icazə verməkdir, beləliklə obyektin vəziyyəti qorunur.", rubric), null);
+});

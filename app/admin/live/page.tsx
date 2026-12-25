@@ -20,7 +20,7 @@ export default async function LiveExamsPage() {
     id: examSessions.id, answers: examSessions.answers, questionOrder: examSessions.questionOrder,
     startedAt: examSessions.startedAt, lastActiveAt: examSessions.lastActiveAt, deadlineAt: examSessions.deadlineAt,
     leftAt: examSessions.leftAt, status: examSessions.status, proctor: examSessions.proctor, tabSwitches: examSessions.tabSwitches,
-    reopen: examSessions.reopenAttemptId,
+    reopen: examSessions.reopenAttemptId, startIp: examSessions.startIp,
     name: users.name, email: users.email, group: users.groupName, examTitle: exams.title,
   })
     .from(examSessions)
@@ -42,6 +42,9 @@ export default async function LiveExamsPage() {
       secondsLeft: secondsLeft(r.deadlineAt, now),
       awaySince: r.leftAt ? new Date(r.leftAt).toISOString() : r.status === "abandoned" || quiet ? new Date(r.lastActiveAt).toISOString() : null,
       pageExits: parseProctor(r.proctor).pageExits, tabSwitches: r.tabSwitches,
+      otherDevice: parseProctor(r.proctor).otherDevice,
+      fullscreenExits: parseProctor(r.proctor).fullscreenExits, copyAttempts: parseProctor(r.proctor).copyAttempts,
+      startIp: r.startIp,
       reopened: !!r.reopen,
     };
   });

@@ -53,7 +53,7 @@ export async function announceSurvey(formId: string) {
   if (groups.length > 0) {
     for (const groupId of groups) {
       const [n] = await db.insert(notifications).values({ title, message, type: "group", groupId }).returning();
-      await pusher.trigger(`group-${groupId}`, "notification", n);
+      await pusher.trigger(`private-group-${groupId}`, "notification", n);
     }
     return;
   }

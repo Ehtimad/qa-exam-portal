@@ -9,7 +9,8 @@ import { eq, and, gt, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { authConfig } from "@/auth.config";
-import { checkLoginRateLimit, resetLoginRateLimit } from "./rate-limit";
+import { loginLocked, noteLoginFailure, clearLoginFailures } from "./rate-limit";
+import { isBlockedLogin, publishedPasswordAction } from "./blocked-logins";
 import { loadSettings } from "./settings";
 import { initDatabase } from "./init-db";
 import { verifyCaptcha } from "./captcha";
@@ -88,9 +89,14 @@ const nextAuth = NextAuth({
         const ip = (request?.headers?.get("x-forwarded-for") ?? "").split(",")[0].trim() || undefined;
         if (!await verifyCaptcha(credentials?.captchaToken, ip)) throw new SignInReason("captcha");
 
-        // Rate limit check — block after 10 failed attempts in 15 minutes
-        const { blocked } = await checkLoginRateLimit(parsed.data.email.trim().toLowerCase()).catch(() => ({ blocked: false }));
-        if (blocked) return null;
+        const email = parsed.data.email.trim().toLowerCase();
+        // too many failed tries from this device for this account (or from this IP, or for this account)
+        if (await loginLocked(email, ip ?? "").catch(() => false)) return null;
+        // the old built-in admin and the passwords published in the repo never open the live site
+        if (isBlockedLogin(email, parsed.data.password)) {
+          await noteLoginFailure(email, ip ?? "").catch(() => {});
+          return null;
+        }
 
         const [user] = await db
           .select()
@@ -98,13 +104,13 @@ const nextAuth = NextAuth({
           .where(sql`lower(${users.email}) = ${parsed.data.email.trim().toLowerCase()}`)
           .limit(1);
 
-        if (!user || !user.password) return null;
+        if (!user || !user.password) { await noteLoginFailure(email, ip ?? "").catch(() => {}); return null; }
 
         const valid = await bcrypt.compare(parsed.data.password, user.password);
-        if (!valid) return null;
+        if (!valid) { await noteLoginFailure(email, ip ?? "").catch(() => {}); return null; }
 
         // Reset counter on successful password match
-        await resetLoginRateLimit(parsed.data.email.trim().toLowerCase()).catch(() => {});
+        await clearLoginFailures(email, ip ?? "").catch(() => {});
 
         // Soft-delete check
         if (user.deletedAt) return null;
@@ -113,6 +119,14 @@ const nextAuth = NextAuth({
         if (user.isBlocked) throw new SignInReason("blocked");
         // the e-mail link of a self sign-up is not opened yet
         if (user.emailConfirmHash) throw new SignInReason("unconfirmed");
+
+        // a password published in the repo: staff are refused, a student must change it now
+        const published = publishedPasswordAction(user.role, parsed.data.password);
+        if (published === "refuse") return null;
+        if (published === "force-change" && !user.mustChangePassword) {
+          await db.update(users).set({ mustChangePassword: true }).where(eq(users.id, user.id));
+          user.mustChangePassword = true;
+        }
 
         // Staff made by an admin bypass e-mail verification; students and
         // self-registered teachers wait for approval

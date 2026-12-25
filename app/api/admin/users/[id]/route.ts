@@ -6,6 +6,7 @@ import { eq, and } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { newPassword, passwordIssue } from "@/lib/password-rules";
 import { canManageUsers } from "@/lib/rbac";
 import { logActivity } from "@/lib/activity";
 
@@ -16,7 +17,7 @@ const updateSchema = z.object({
   groupId:     z.string().nullable().optional(),
   email:       z.string().email(),
   role:        z.enum(VALID_ROLES).optional(),
-  newPassword: z.string().min(6).max(100).optional(),
+  newPassword: newPassword.optional(),
 });
 
 async function requireUserEditor() {
@@ -48,7 +49,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const body = await req.json();
   const parsed = updateSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: "Məlumatlar düzgün deyil" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: passwordIssue(parsed.error) ?? "Məlumatlar düzgün deyil" }, { status: 400 });
 
   const { name, groupId, email, role, newPassword } = parsed.data;
   if (role === "admin" && session.user.role !== "admin") {

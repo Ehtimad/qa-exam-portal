@@ -3,7 +3,7 @@
 import { db } from "./db";
 import { examAttempts, examSessions, exams, questions } from "./schema";
 import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
-import { calculateExamScore } from "./scoring";
+import { calculateExamScore, cleanExamAnswers } from "./scoring";
 import { EXAM_MAX_SCORE } from "./exam-pick";
 import { parseProctor, mergeProctor, type Proctor, type ClosedBy } from "./proctor";
 import { logActivity } from "./activity";
@@ -50,7 +50,7 @@ export async function finishSession(sessionId: string, opts: {
 async function writeResult(s: Session, opts: Parameters<typeof finishSession>[1] = {}): Promise<Finished> {
   const questionOrder: number[] = JSON.parse(s.questionOrder);
   const optionOrders: Record<string, number[]> = JSON.parse(s.optionOrders);
-  const answers: Record<string, number[]> = { ...JSON.parse(s.answers), ...(opts.answers ?? {}) };
+  const merged: Record<string, number[]> = { ...JSON.parse(s.answers), ...(opts.answers ?? {}) };
   const tabSwitches = Math.max(s.tabSwitches, opts.tabSwitches ?? 0);
   const proctor = mergeProctor(parseProctor(s.proctor), opts.proctor);
   if (opts.closedBy) proctor.closedBy = opts.closedBy;
@@ -60,9 +60,10 @@ async function writeResult(s: Session, opts: Parameters<typeof finishSession>[1]
   const dbQs = await db.select({ id: questions.id, type: questions.type, points: questions.points, correctAnswers: questions.correctAnswers })
     .from(questions).where(inArray(questions.id, questionOrder));
   // 100-point scale, whatever the number of questions and their points
+  const answers = cleanExamAnswers(merged, questionOrder, optionOrders, new Map(dbQs.map((q) => [q.id, q.type])));
   const rawMax = dbQs.reduce((sum, q) => sum + q.points, 0);
   const { score: rawScore, correctCount } = calculateExamScore(answers, questionOrder, optionOrders, dbQs);
-  const score = rawMax > 0 ? Math.round((rawScore * EXAM_MAX_SCORE / rawMax) * 100) / 100 : 0;
+  const score = rawMax > 0 ? Math.min(EXAM_MAX_SCORE, Math.round((rawScore * EXAM_MAX_SCORE / rawMax) * 100) / 100) : 0;
   const duration = Math.round(opts.duration ?? s.elapsedSeconds);
 
   const values = {

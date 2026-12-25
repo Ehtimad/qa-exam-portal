@@ -11,7 +11,7 @@ interface Notification {
   createdAt: string;
 }
 
-export default function NotificationBell({ userId }: { userId: string }) {
+export default function NotificationBell({ userId, groupId = null }: { userId: string; groupId?: string | null }) {
   const [items, setItems] = useState<Notification[]>([]);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -32,6 +32,9 @@ export default function NotificationBell({ userId }: { userId: string }) {
     ch.bind("notification-deleted", ({ id }: { id: string }) => {
       setItems((prev) => prev.filter((n) => n.id !== id));
     });
+    // a group's notices: a private channel, only members of the group may listen
+    const group = groupId ? client.subscribe(`private-group-${groupId}`) : null;
+    group?.bind("notification", (n: Notification) => setItems((prev) => [n, ...prev]));
     const broadcast = client.subscribe("notifications");
     broadcast.bind("broadcast", (n: Notification) => {
       setItems((prev) => [n, ...prev]);
@@ -41,9 +44,10 @@ export default function NotificationBell({ userId }: { userId: string }) {
     });
     return () => {
       ch.unbind_all();
+      group?.unbind_all();
       broadcast.unbind_all();
     };
-  }, [userId]);
+  }, [userId, groupId]);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {

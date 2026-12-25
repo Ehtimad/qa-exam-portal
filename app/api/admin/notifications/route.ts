@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     for (const groupId of groupIds) {
       const [row] = await db.insert(notifications).values({ title, message, type, groupId }).returning();
       rows.push(row);
-      await pusher.trigger(`group-${groupId}`, "notification", row);
+      await pusher.trigger(`private-group-${groupId}`, "notification", row);
     }
   } else if (type === "all") {
     const [row] = await db.insert(notifications).values({ title, message, type }).returning();

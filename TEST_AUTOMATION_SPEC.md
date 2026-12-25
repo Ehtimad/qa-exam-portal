@@ -49,12 +49,12 @@ export default defineConfig({
 ### 1.2 Test istifadəçiləri (env dəyişənləri)
 
 ```env
-TEST_ADMIN_EMAIL=admin@exam.local
-TEST_ADMIN_PASSWORD=Admin@123
+TEST_ADMIN_EMAIL=<lokal test admini>
+TEST_ADMIN_PASSWORD=<lokal test şifrəsi>
 TEST_TEACHER_EMAIL=teacher@test.com
 TEST_TEACHER_PASSWORD=Teacher@123
 TEST_STUDENT_EMAIL=student@test.com
-TEST_STUDENT_PASSWORD=Student@123
+TEST_STUDENT_PASSWORD=<lokal test şifrəsi>
 TEST_BASE_URL=https://exam-portal-nine-azure.vercel.app
 ```
 

@@ -6,7 +6,8 @@ export const authConfig = {
     signIn: "/auth/signin",
     error: "/auth/signin",
   },
-  session: { strategy: "jwt" },
+  // a stolen or shared cookie stops working after a week (default was 30 days)
+  session: { strategy: "jwt", maxAge: 7 * 24 * 60 * 60 },
   callbacks: {
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = !!auth?.user;

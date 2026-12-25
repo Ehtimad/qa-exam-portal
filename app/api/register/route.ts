@@ -4,6 +4,7 @@ import { users, groups } from "@/lib/schema";
 import { eq, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { newPassword, passwordIssue } from "@/lib/password-rules";
 import { publicFormLimit, clientIp } from "@/lib/rate-limit";
 import { verifyCaptcha, CAPTCHA_ERROR } from "@/lib/captcha";
 import { mailConfigured, sendMail, confirmEmail } from "@/lib/mailer";
@@ -14,7 +15,7 @@ const ALLOWED_REGISTER_ROLES = ["student", "teacher"] as const;
 const schema = z.object({
   name:      z.string().min(2).max(100),
   email:     z.string().email(),
-  password:  z.string().min(6).max(100),
+  password:  newPassword,
   groupId:   z.string().nullable().optional(),
   teacherId: z.string().nullable().optional(),
   isStudent: z.boolean().optional().default(true),
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(body);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Məlumatlar düzgün deyil" }, { status: 400 });
+    return NextResponse.json({ error: passwordIssue(parsed.error) ?? "Məlumatlar düzgün deyil" }, { status: 400 });
   }
 
   const { name, password, groupId, teacherId, isStudent, role } = parsed.data;

@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { examAccess, examRuns, users } from "@/lib/schema";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { getManagedExam, loadItems, loadSections, finalizeExpired } from "@/lib/graded-db";
-import { scoreRun, rubricScore, levelOf, round2, safeHtml, type Answers } from "@/lib/graded";
+import { scoreRun, rubricScore, stuffingSuspect, levelOf, round2, safeHtml, type Answers } from "@/lib/graded";
 import { mergeEvents, EVENT_LABELS } from "@/lib/graded-events";
 import { mailConfigured } from "@/lib/mailer";
 import GradedAdminClient from "./GradedAdminClient";
@@ -39,9 +39,12 @@ export default async function GradedExamAdminPage({ params }: { params: Promise<
     const sc = scoreRun(items, answers, manual);
     const pct = sc.max ? round2((sc.total / sc.max) * 100) : 0;
     const criteria: Record<string, { label: string; weight: number; matched: boolean }[]> = {};
+    const stuffing: Record<string, string> = {};
     for (const it of items) if (it.type === "text" || it.type === "code") {
       const a = answers[it.id];
       criteria[it.id] = rubricScore(typeof a === "string" ? a : "", it.rubric, it.points).results;
+      const why = it.type === "text" && typeof a === "string" ? stuffingSuspect(a, it.rubric) : null;
+      if (why) stuffing[it.id] = why;
     }
     const ev = mergeEvents(run.events, {});
     return {
@@ -49,7 +52,7 @@ export default async function GradedExamAdminPage({ params }: { params: Promise<
       startedAt: run.startedAt.toISOString(), submittedAt: run.submittedAt?.toISOString() ?? null,
       deadlineAt: run.deadlineAt.toISOString(),
       answers, manual, perItem: sc.perItem, bySection: sc.bySection, total: sc.total, max: sc.max, pct,
-      level: levelOf(pct), needsReview: sc.needsReview, criteria,
+      level: levelOf(pct), needsReview: sc.needsReview, criteria, stuffing,
       events: Object.entries(EVENT_LABELS).map(([k, label]) => ({ key: k, label, value: (ev as Record<string, number>)[k] ?? 0 })),
       comment: run.comment ?? "", publishedAt: run.publishedAt?.toISOString() ?? null, emailedAt: run.emailedAt?.toISOString() ?? null,
     };

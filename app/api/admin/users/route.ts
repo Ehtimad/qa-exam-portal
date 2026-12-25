@@ -8,13 +8,14 @@ import { canManageUsers, canApproveStudents } from "@/lib/rbac";
 import { logActivity } from "@/lib/activity";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { newPassword, passwordIssue } from "@/lib/password-rules";
 
 const VALID_ROLES = ["student", "admin", "manager", "reporter", "worker", "teacher"] as const;
 
 const createSchema = z.object({
   name:      z.string().min(2).max(100),
   email:     z.string().email(),
-  password:  z.string().min(6).max(100),
+  password:  newPassword,
   role:      z.enum(VALID_ROLES).default("student"),
   groupId:   z.string().nullable().optional(),
   teacherId: z.string().nullable().optional(),
@@ -71,7 +72,7 @@ export async function POST(req: NextRequest) {
   const isTeacherActor = session.user.role === "teacher";
   const body = await req.json();
   const parsed = createSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: "Məlumatlar düzgün deyil" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: passwordIssue(parsed.error) ?? "Məlumatlar düzgün deyil" }, { status: 400 });
 
   let { name, email, password, role, groupId, teacherId, isStudent } = parsed.data;
 

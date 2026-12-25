@@ -1,3 +1,4 @@
+import { isBlockedLogin, isPublishedPassword } from "./blocked-logins";
 import { rawSql } from "./raw-sql";
 import bcrypt from "bcryptjs";
 
@@ -5,7 +6,7 @@ let initialized = false;
 
 // Bump this whenever the migrations below change. A database already at this
 // version skips the whole migration list (2 quick queries instead of ~160).
-const INIT_VERSION = "v25-1";
+const INIT_VERSION = "v26-1";
 
 let running: Promise<void> | null = null;
 
@@ -457,6 +458,11 @@ async function addRecentColumns(sql: Sql, early = false) {
     () => sql`ALTER TABLE exam_sessions ADD COLUMN IF NOT EXISTS deadline_at TIMESTAMPTZ`,
     () => sql`ALTER TABLE exam_sessions ADD COLUMN IF NOT EXISTS left_at TIMESTAMPTZ`,
     () => sql`ALTER TABLE exam_sessions ADD COLUMN IF NOT EXISTS reopen_attempt_id TEXT`,
+    // v26: answers stay hidden until the exam is over (shared answers, a classmate still writing)
+    () => sql`ALTER TABLE exams ADD COLUMN IF NOT EXISTS reveal_answers TEXT NOT NULL DEFAULT 'end'`,
+    // v26: one device per exam session, and where it was started
+    () => sql`ALTER TABLE exam_sessions ADD COLUMN IF NOT EXISTS device_id TEXT`,
+    () => sql`ALTER TABLE exam_sessions ADD COLUMN IF NOT EXISTS start_ip TEXT`,
   ];
   for (const step of steps) {
     try { await step(); } catch (e) { if (!early) throw e; }
@@ -505,16 +511,20 @@ async function syncData(sql: Sql) {
   } catch (e) { console.error("[init-db] assign null teacher_id to admin:", e); }
 
   // ── Seed admin ───────────────────────────────────────────────────────
+  // Only from ADMIN_EMAIL + ADMIN_PASSWORD (a strong one), only for an empty database.
+  // There is no built-in default: a published default password must never open the site.
   const [adminRow] = await sql`SELECT count(*)::int AS c FROM users WHERE role='admin'`;
-  if ((adminRow.c as number) === 0) {
+  const seedEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const seedPassword = process.env.ADMIN_PASSWORD ?? "";
+  if ((adminRow.c as number) === 0 && seedEmail && seedPassword.length >= 10 && !isPublishedPassword(seedPassword) && !isBlockedLogin(seedEmail)) {
     const id = crypto.randomUUID();
-    const hash = await bcrypt.hash(process.env.ADMIN_PASSWORD ?? "Admin@123", 12);
+    const hash = await bcrypt.hash(seedPassword, 12);
     await sql`
       INSERT INTO users (id, name, email, password, role, email_verified)
-      VALUES (${id}, ${process.env.ADMIN_NAME ?? "Admin"},
-              ${process.env.ADMIN_EMAIL ?? "admin@exam.local"},
-              ${hash}, 'admin', NOW())`;
+      VALUES (${id}, ${process.env.ADMIN_NAME ?? "Admin"}, ${seedEmail}, ${hash}, 'admin', NOW())`;
     console.log("[init-db] Admin yaradıldı");
+  } else if ((adminRow.c as number) === 0) {
+    console.warn("[init-db] Admin yoxdur: ADMIN_EMAIL və güclü ADMIN_PASSWORD (10+ simvol) təyin edin");
   }
 
   // Groups used to be filled from users.group_name here on every start. That

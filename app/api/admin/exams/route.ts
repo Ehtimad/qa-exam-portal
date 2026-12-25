@@ -25,6 +25,7 @@ const examSchema = z.object({
   shuffleQuestions: z.boolean().optional(),
   shuffleOptions: z.boolean().optional(),
   balanceDifficulty: z.boolean().optional(),
+  revealAnswers: z.enum(["submit", "end", "never"]).optional(),
   questionIds: z.array(z.number().int().positive()).optional(),
   addCategories: z.array(z.string().min(1).max(100)).max(50).optional(),
   removeCategories: z.array(z.string().min(1).max(100)).max(50).optional(),
@@ -57,6 +58,7 @@ export async function GET() {
     shuffleQuestions: exams.shuffleQuestions,
     shuffleOptions:   exams.shuffleOptions,
     balanceDifficulty: exams.balanceDifficulty,
+    revealAnswers: exams.revealAnswers,
     kind:             exams.kind,
     createdAt:        exams.createdAt,
     groupName:        groups.name,
@@ -87,7 +89,7 @@ export async function POST(req: NextRequest) {
   const parsed = examSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Məlumatlar düzgün deyil" }, { status: 400 });
 
-  const { title, groupId, timeLimitMinutes, questionCount, startsAt, endsAt, isActive = false, shuffleQuestions = true, shuffleOptions = true, balanceDifficulty = false, questionIds = [], kind = "classic", addCategories = [], addTopics = [], targetUsers, passPct } = parsed.data;
+  const { title, groupId, timeLimitMinutes, questionCount, startsAt, endsAt, isActive = false, shuffleQuestions = true, shuffleOptions = true, balanceDifficulty = false, revealAnswers = "end", questionIds = [], kind = "classic", addCategories = [], addTopics = [], targetUsers, passPct } = parsed.data;
   const isTeacher = session.user.role === "teacher";
 
   const [exam] = await db.insert(exams).values({
@@ -105,6 +107,7 @@ export async function POST(req: NextRequest) {
     shuffleQuestions,
     shuffleOptions,
     balanceDifficulty,
+    revealAnswers,
     kind,
   }).returning();
 

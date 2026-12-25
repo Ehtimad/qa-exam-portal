@@ -8,8 +8,12 @@ import * as schema from "../lib/schema";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "admin@exam.local";
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? "Admin@123";
+if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD.length < 10) {
+  console.error("ADMIN_EMAIL və ən az 10 simvollu ADMIN_PASSWORD təyin edin (standart şifrə yoxdur)");
+  process.exit(1);
+}
+const ADMIN_EMAIL: string = process.env.ADMIN_EMAIL;
+const ADMIN_PASSWORD: string = process.env.ADMIN_PASSWORD;
 const ADMIN_NAME = process.env.ADMIN_NAME ?? "Admin";
 
 async function main() {

@@ -105,6 +105,8 @@ export const exams = pgTable("exams", {
   shuffleQuestions: boolean("shuffle_questions").notNull().default(true),
   shuffleOptions:   boolean("shuffle_options").notNull().default(true),
   balanceDifficulty: boolean("balance_difficulty").notNull().default(false), // same number of easy/medium/hard per student
+  // when a student sees the right answers: "submit" right away | "end" once the exam is over for everyone | "never"
+  revealAnswers:    text("reveal_answers").notNull().default("end"),
   targetType:       text("target_type").notNull().default("all"),
   // "all" | "student" | "non-student"
   questionCount:    integer("question_count"),
@@ -151,6 +153,8 @@ export const examSessions = pgTable("exam_sessions", {
   leftAt:         timestamp("left_at", { withTimezone: true }),
   // a handed-in attempt opened again by staff: handing in updates that attempt
   reopenAttemptId: text("reopen_attempt_id"),
+  deviceId:       text("device_id"),   // the device (cookie id) the run is bound to
+  startIp:        text("start_ip"),    // IP when the run was bound to the device
 });
 
 // ─── EXAM ATTEMPTS ───────────────────────────────────────────────────────

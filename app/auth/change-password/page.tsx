@@ -12,7 +12,7 @@ export default function ChangePasswordPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (pw.length < 6) { setError("Şifrə ən az 6 simvol olmalıdır"); return; }
+    if (pw.length < 8) { setError("Şifrə ən az 8 simvol olmalıdır"); return; }
     if (pw !== pw2) { setError("Şifrələr eyni deyil"); return; }
     setLoading(true);
     const res = await fetch("/api/user/change-password", {

@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
       teacherId = teacherByEmail.get(r.teacher.toLowerCase()) ?? null;
       if (!teacherId) { fail(`Müəllim tapılmadı: ${r.teacher}`); continue; }
     }
-    if (r.password && r.password.length < 6) { fail("Şifrə ən azı 6 simvol"); continue; }
+    if (r.password && r.password.length < 8) { fail("Şifrə ən azı 8 simvol"); continue; }
     seen.add(email);
     const password = r.password || makePassword();
     out.generated = !r.password;

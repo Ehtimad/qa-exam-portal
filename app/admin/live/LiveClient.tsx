@@ -7,6 +7,7 @@ export type LiveRow = {
   id: string; name: string; email: string; group: string | null; examTitle: string;
   answered: number; total: number; startedAt: string; secondsLeft: number | null;
   awaySince: string | null; pageExits: number; tabSwitches: number; reopened: boolean;
+  otherDevice: number; fullscreenExits: number; copyAttempts: number; startIp: string | null;
 };
 
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("az-AZ", { hour: "2-digit", minute: "2-digit" });
@@ -81,7 +82,12 @@ export default function LiveClient({ rows }: { rows: LiveRow[] }) {
                   <td className={`px-4 py-2 font-mono tabular-nums ${left !== null && left < 300 ? "text-red-600 font-semibold" : ""}`}>
                     {left === null ? "limitsiz" : mmss(left)}
                   </td>
-                  <td className="px-4 py-2 text-xs text-gray-600">{r.pageExits}× çıxış · {r.tabSwitches}× tab</td>
+                  <td className="px-4 py-2 text-xs text-gray-600">
+                    {r.pageExits}× çıxış · {r.tabSwitches}× tab
+                    {(r.fullscreenExits > 0 || r.copyAttempts > 0) && <div>{r.fullscreenExits}× tam ekran · {r.copyAttempts}× kopya</div>}
+                    {r.otherDevice > 0 && <div className="font-semibold text-red-700">Başqa cihazdan cəhd: {r.otherDevice}×</div>}
+                    {r.startIp && <div className="text-gray-400">IP {r.startIp}</div>}
+                  </td>
                   <td className="px-4 py-2 text-right">
                     <button onClick={() => stop(r)} disabled={busy === r.id}
                       className="text-xs font-medium px-3 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50">

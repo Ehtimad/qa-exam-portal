@@ -54,8 +54,8 @@ NEXT_PUBLIC_PUSHER_KEY=a11d4fbad3508c00e265
 NEXT_PUBLIC_PUSHER_CLUSTER=ap2
 
 # Admin seed (DB boş olduqda)
-ADMIN_EMAIL=admin@exam.local
-ADMIN_PASSWORD=Admin@123
+ADMIN_EMAIL=siz@example.com
+ADMIN_PASSWORD=<ən az 10 simvollu güclü şifrə>
 ADMIN_NAME=Admin
 ```
 
@@ -92,8 +92,8 @@ Push etdikdə Vercel avtomatik deploy edir.
 ## 4. Admin Hesabı
 
 Default credentials:
-- E-poçt: `admin@exam.local`
-- Şifrə: `Admin@123`
+- E-poçt: `ADMIN_EMAIL`-də yazdığınız ünvan
+- Şifrə: `ADMIN_PASSWORD`-da yazdığınız şifrə (standart şifrə yoxdur)
 
 **İlk girişdən sonra şifrəni dəyişin!**
 

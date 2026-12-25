@@ -1,5 +1,6 @@
 "use client";
 
+import { REVEAL_OPTIONS } from "@/lib/reveal-options";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import MultiSelect from "@/components/MultiSelect";
@@ -17,6 +18,7 @@ interface Exam {
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
   balanceDifficulty?: boolean;
+  revealAnswers?: string;
   questionCount: number;      // questions attached
   drawCount?: number | null;  // questions each student gets; null = all
   startsAt?: Date | string | null;
@@ -48,7 +50,7 @@ function fmtLocal(d: Date | string): string {
 
 const EMPTY_FORM = {
   title: "", groupId: "", timeLimitMinutes: "" as string | number, drawCount: "" as string | number, startsAt: "", endsAt: "", isActive: false,
-  shuffleQuestions: true, shuffleOptions: true, balanceDifficulty: false,
+  shuffleQuestions: true, shuffleOptions: true, balanceDifficulty: false, revealAnswers: "end",
   topics: [] as string[], // "Category|lecture"
   targetUsers: [] as string[],
   passPct: 70 as string | number,
@@ -93,6 +95,7 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
       shuffleQuestions: e.shuffleQuestions,
       shuffleOptions: e.shuffleOptions,
       balanceDifficulty: !!e.balanceDifficulty,
+      revealAnswers: e.revealAnswers ?? "end",
     });
     setError("");
   }
@@ -296,6 +299,14 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
                   onChange={(e) => setForm({ ...form, passPct: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
                 <p className="text-xs text-gray-500 mt-1">Bu faizdən yuxarı nəticə «Keçdi» sayılır və sertifikat verilir. Dəyişsəniz, bu imtahanın köhnə nəticələri də yeni faizlə göstərilir.</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Düzgün cavablar tələbəyə nə vaxt görünsün</label>
+                <select value={form.revealAnswers} onChange={(e) => setForm({ ...form, revealAnswers: e.target.value })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                  {REVEAL_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+                <p className="text-xs text-gray-500 mt-1">«Hamı üçün bitəndən sonra»: bitmə vaxtı keçəndə və ya imtahanı deaktiv edəndə açılır. Bal həmişə dərhal görünür.</p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Vaxt limiti (dəqiqə, boş = limitsiz)</label>

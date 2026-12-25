@@ -25,6 +25,7 @@ const updateSchema = z.object({
   shuffleQuestions: z.boolean().optional(),
   shuffleOptions: z.boolean().optional(),
   balanceDifficulty: z.boolean().optional(),
+  revealAnswers: z.enum(["submit", "end", "never"]).optional(),
   questionIds: z.array(z.number().int().positive()).optional(),
   addCategories: z.array(z.string().min(1).max(100)).max(50).optional(),
   removeCategories: z.array(z.string().min(1).max(100)).max(50).optional(),

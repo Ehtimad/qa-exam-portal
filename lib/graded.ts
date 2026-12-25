@@ -76,6 +76,31 @@ export function rubricScore(answer: string, rubric: Rubric | null, points: numbe
   return { score: total ? roundHalf((got / total) * points) : 0, results };
 }
 
+/**
+ * A text answer that looks like a pasted list of the rubric's keywords instead of an
+ * explanation (it would collect the automatic points without saying anything). Returns
+ * the reason for the teacher, or null. Code answers are dense by nature and not checked.
+ */
+export function stuffingSuspect(answer: string, rubric: Rubric | null): string | null {
+  const text = normalize(answer ?? "");
+  const words = text.split(/[^a-z0-9_]+/).filter(Boolean);
+  const criteria = rubric?.criteria ?? [];
+  const matched = criteria.filter((c) => c.keywords.length > 0 && c.keywords.every((g) => g.some((k) => hit(text, k))));
+  if (matched.length < 2 || words.length === 0) return null;
+  const kw = new Set(criteria.flatMap((c) => c.keywords.flat()).filter((k) => !k.startsWith("re:"))
+    .flatMap((k) => normalize(k).split(/[^a-z0-9_]+/)).filter(Boolean));
+  const kwShare = words.filter((w) => kw.has(w)).length / words.length;
+  const counts = new Map<string, number>();
+  for (const w of words) counts.set(w, (counts.get(w) ?? 0) + 1);
+  const repeated = [...counts.entries()].filter(([w, n]) => kw.has(w) && n >= 4).map(([w]) => w);
+  const lines = answer.split(/[\n,;]+/).map((l) => l.trim()).filter(Boolean);
+  const listLike = lines.length >= 3 && lines.every((l) => l.split(/\s+/).length <= 3);
+  if (kwShare >= 0.6) return `Cavabın ${Math.round(kwShare * 100)}%-i açar sözlərdən ibarətdir: izah yoxdur`;
+  if (listLike) return "Cavab cümlə deyil, söz siyahısıdır";
+  if (repeated.length) return `Açar söz dəfələrlə təkrarlanır: ${repeated.slice(0, 3).join(", ")}`;
+  return null;
+}
+
 // Closed questions. multiple: each wrong pick cancels one right pick, never below 0.
 export function choiceScore(type: ItemType, answer: Answer | undefined, correct: string[], points: number): number {
   const picked = Array.isArray(answer) ? answer : answer ? [answer] : [];

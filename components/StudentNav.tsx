@@ -10,6 +10,7 @@ interface NavUser {
   id: string;
   name?: string | null;
   role: string;
+  groupId?: string | null;
   impersonatedBy?: string | null;
 }
 
@@ -41,7 +42,7 @@ export default async function StudentNav({ user, active }: { user: NavUser; acti
       <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
         <Link href="/dashboard" className="font-semibold text-gray-900 whitespace-nowrap">QA Exam Portal</Link>
 
-        <NavMenu always={<NotificationBell userId={user.id} />}>
+        <NavMenu always={<NotificationBell userId={user.id} groupId={user.groupId ?? null} />}>
           <Link href="/dashboard" className={`md:hidden ${linkCls("/dashboard")}`}>Kabinet</Link>
           {LINKS.map((l) => (
             <Link key={l.href} href={l.href} className={`${linkCls(l.href)} inline-flex items-center gap-1`}>

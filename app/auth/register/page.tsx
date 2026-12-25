@@ -31,7 +31,7 @@ export default function RegisterPage() {
     e.preventDefault();
     setError("");
     if (form.password !== form.confirm) { setError("Şifrələr uyğun deyil"); return; }
-    if (form.password.length < 6) { setError("Şifrə ən az 6 simvol olmalıdır"); return; }
+    if (form.password.length < 8) { setError("Şifrə ən az 8 simvol olmalıdır"); return; }
     if (regRole !== "teacher" && !form.groupId) { setError("Qrup seçin"); return; }
     if (regRole === "student" && !form.teacherId) { setError("Müəllim seçin"); return; }
     if (captchaOn && !captchaToken) { setError("Robot yoxlamasını keçin"); return; }
@@ -144,7 +144,7 @@ export default function RegisterPage() {
 
             <PasswordInput label="Şifrə" value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder="Ən az 6 simvol" required />
+              placeholder="Ən az 8 simvol" required />
             <PasswordInput label="Şifrəni təsdiqlə" value={form.confirm}
               onChange={(e) => setForm({ ...form, confirm: e.target.value })}
               placeholder="Şifrəni təkrar daxil et" required />

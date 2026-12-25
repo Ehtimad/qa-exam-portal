@@ -32,9 +32,9 @@
 
 | Rol | E-poçt | Şifrə | Qeyd |
 |-----|--------|-------|------|
-| Admin | `admin@exam.local` | `Admin@123` | Tam giriş |
+| Admin | `admin@exam.local` | `<lokal admin şifrəsi>` | Tam giriş |
 | Teacher (yarat) | `teacher@test.com` | `Teacher@123` | Admin ilə aktiv et |
-| Student | `student@test.com` | `Student@123` | Teacher ilə aktiv et |
+| Student | `student@test.com` | `<lokal test şifrəsi>` | Teacher ilə aktiv et |
 | Manager | `manager@test.com` | `Manager@123` | Admin ilə yarat |
 
 ### 1.2 Test Alətləri
@@ -57,7 +57,7 @@
 **Addımlar:**
 1. `/auth/signin` səhifəsini aç
 2. E-poçt sahəsinə `student@test.com` daxil et
-3. Şifrə sahəsinə `Student@123` daxil et
+3. Şifrə sahəsinə `<lokal test şifrəsi>` daxil et
 4. "Daxil ol" düyməsini basın
 
 **Gözlənilən:** `/dashboard` səhifəsinə yönləndirilir, tələbə adı görünür
@@ -65,7 +65,7 @@
 ---
 
 ### TC-AUTH-002: Uğurlu giriş (admin)
-**Addımlar:** Eyni axın, `admin@exam.local` / `Admin@123`  
+**Addımlar:** Eyni axın, `admin@exam.local` / `<lokal admin şifrəsi>`  
 **Gözlənilən:** `/admin` səhifəsinə yönləndirilir
 
 ---

@@ -15,6 +15,7 @@ interface Run {
   bySection: Record<string, { score: number; max: number }>;
   total: number; max: number; pct: number; level: { label: string; tone: string }; needsReview: number;
   criteria: Record<string, { label: string; weight: number; matched: boolean }[]>;
+  stuffing?: Record<string, string>;
   events: { key: string; label: string; value: number }[];
   comment: string; publishedAt: string | null; emailedAt: string | null;
 }
@@ -248,6 +249,7 @@ function RunDetail(p: Props & Ctl & { run: Run; onBack: () => void }) {
                     {a && (r.criteria[it.id]?.length ?? 0) > 0 && (
                       <div className="text-xs">
                         <div className="text-gray-500 mb-1">Meyarlara uyğunluq → avtomatik təklif: <b>{sc.auto} / {it.points}</b></div>
+                        {r.stuffing?.[it.id] && <div className="mb-1 px-2 py-1 rounded bg-red-50 border border-red-200 text-red-700">⚠ Açar söz doldurma şübhəsi: {r.stuffing[it.id]}. Avtomatik balı əl ilə yoxlayın.</div>}
                         <ul className="space-y-0.5">{r.criteria[it.id].map((c, i) => <li key={i} className={c.matched ? "text-green-700" : "text-gray-400"}>{c.matched ? "✓" : "✗"} {c.label} <span className="text-gray-400">({c.weight})</span></li>)}</ul>
                       </div>
                     )}

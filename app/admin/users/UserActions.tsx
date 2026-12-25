@@ -88,7 +88,7 @@ export function CreateUserModal({ onClose, teacherMode = false }: { onClose: () 
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Şifrə <span className="text-gray-400 font-normal">(birdəfəlik)</span></label>
-            <input type="password" name="new-user-password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6}
+            <input type="password" name="new-user-password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
             <p className="text-xs text-gray-500 mt-1">İstifadəçi ilk girişdə bu şifrəni öz şifrəsi ilə əvəz etməlidir.</p>
           </div>
@@ -227,7 +227,7 @@ export function EditUserModal({ user, onClose }: { user: User; onClose: () => vo
               Yeni şifrə <span className="text-gray-400 font-normal">(istəyə bağlı, birdəfəlik)</span>
             </label>
             <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Boş buraxılsa dəyişdirilməz" minLength={6} autoComplete="new-password" name="reset-password"
+              placeholder="Boş buraxılsa dəyişdirilməz" minLength={8} autoComplete="new-password" name="reset-password"
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           {error && <p className="text-red-600 text-sm">{error}</p>}

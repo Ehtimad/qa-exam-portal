@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { examAttempts, examSessions } from "@/lib/schema";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { finishSession, GRACE_SECONDS, markLeft, secondsLeft } from "@/lib/exam-finish";
+import { cleanExamAnswers } from "@/lib/scoring";
+import { deviceOf, deviceState, ipOf, noteOtherDevice, OTHER_DEVICE_ERROR } from "@/lib/exam-device";
 import { z } from "zod";
 import { proctorSchema, parseProctor, mergeProctor } from "@/lib/proctor";
 
@@ -25,7 +27,8 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Yanlış format" }, { status: 400 });
 
   const [existing] = await db
-    .select({ id: examSessions.id, proctor: examSessions.proctor, tabSwitches: examSessions.tabSwitches, deadlineAt: examSessions.deadlineAt })
+    .select({ id: examSessions.id, proctor: examSessions.proctor, tabSwitches: examSessions.tabSwitches, deadlineAt: examSessions.deadlineAt,
+      questionOrder: examSessions.questionOrder, optionOrders: examSessions.optionOrders, deviceId: examSessions.deviceId })
     .from(examSessions)
     .where(and(eq(examSessions.userId, session.user.id), eq(examSessions.status, "in_progress")))
     .limit(1);
@@ -36,6 +39,11 @@ export async function POST(req: NextRequest) {
       .where(eq(examAttempts.userId, session.user.id)).orderBy(desc(examAttempts.completedAt)).limit(1);
     return NextResponse.json({ error: "Aktiv sessiya tapılmadı", closed: true, attemptId: last?.id ?? null }, { status: 404 });
   }
+  // a second device may not write into the exam
+  if (deviceState(existing, deviceOf(req)) === "other") {
+    await noteOtherDevice(existing.id, { id: session.user.id, email: session.user.email }, ipOf(req));
+    return NextResponse.json({ error: OTHER_DEVICE_ERROR, otherDevice: true }, { status: 423 });
+  }
   // time is over: close with what was saved in time, the late answers are not taken
   if (existing.deadlineAt && Date.now() > existing.deadlineAt.getTime() + GRACE_SECONDS * 1000) {
     const done = await finishSession(existing.id, { closedBy: "time" });
@@ -43,7 +51,7 @@ export async function POST(req: NextRequest) {
   }
 
   const updates: Record<string, unknown> = {
-    answers: JSON.stringify(parsed.data.answers),
+    answers: JSON.stringify(cleanExamAnswers(parsed.data.answers, JSON.parse(existing.questionOrder), JSON.parse(existing.optionOrders))),
     lastActiveAt: new Date(),
   };
   if (parsed.data.tabSwitches !== undefined) {

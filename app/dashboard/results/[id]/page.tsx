@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { examAttempts, exams } from "@/lib/schema";
 import { eq, and } from "drizzle-orm";
 import AttemptBreakdown from "@/components/AttemptBreakdown";
+import { answersOpen, HIDDEN_NOTE } from "@/lib/answer-reveal";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 
@@ -27,8 +28,10 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
   if (reopen) redirect(reopen.examId ? `/exam?id=${reopen.examId}` : "/exam");
 
   const [exam] = attempt.examId
-    ? await db.select({ title: exams.title }).from(exams).where(eq(exams.id, attempt.examId)).limit(1)
+    ? await db.select({ title: exams.title, revealAnswers: exams.revealAnswers, isActive: exams.isActive, endsAt: exams.endsAt, deletedAt: exams.deletedAt })
+        .from(exams).where(eq(exams.id, attempt.examId)).limit(1)
     : [];
+  const showAnswers = !attempt.examId || answersOpen(exam);
 
   const pct = Math.round((attempt.score / attempt.maxScore) * 100);
   const passPct = await passPctFor(attempt.examId);
@@ -107,7 +110,9 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
         </div>
 
         {/* Per-question breakdown */}
-        <AttemptBreakdown attempt={attempt} viewer="student" />
+        {showAnswers
+          ? <AttemptBreakdown attempt={attempt} viewer="student" />
+          : <div className="card text-sm text-gray-600">{HIDDEN_NOTE[(exam?.revealAnswers ?? "end") as "end" | "never"] ?? HIDDEN_NOTE.end}</div>}
       </div>
     </div>
   );

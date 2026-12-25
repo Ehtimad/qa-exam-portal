@@ -5,12 +5,13 @@ import { users, groups, examSessions } from "@/lib/schema";
 import { eq, and } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { newPassword, passwordIssue } from "@/lib/password-rules";
 
 const schema = z.object({
   name: z.string().min(2).max(100),
   groupId: z.string().min(1),
   currentPassword: z.string().optional(),
-  newPassword: z.string().min(6).max(100).optional(),
+  newPassword: newPassword.optional(),
 });
 
 export async function PUT(req: NextRequest) {
@@ -19,7 +20,7 @@ export async function PUT(req: NextRequest) {
 
   const body = await req.json();
   const parsed = schema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: "Məlumatlar düzgün deyil" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: passwordIssue(parsed.error) ?? "Məlumatlar düzgün deyil" }, { status: 400 });
 
   const { name, groupId, currentPassword, newPassword } = parsed.data;
 

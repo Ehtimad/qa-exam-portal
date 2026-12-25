@@ -6,6 +6,7 @@ export interface Proctor {
   copyAttempts: number;    // copy, cut or right-click on the exam page
   fastAnswers: number[];   // question ids answered within FAST_SECONDS of being shown
   pageExits: number;       // closed or left the exam page while it was running
+  otherDevice: number;     // tries to open or save this exam from a second device (server-side)
   closedBy?: ClosedBy;     // how the exam ended when the student did not hand it in
 }
 
@@ -23,7 +24,7 @@ export const proctorSchema = z.object({
   fastAnswers: z.array(z.number().int()).max(1000),
 }).partial();
 
-export const EMPTY_PROCTOR: Proctor = { fullscreenExits: 0, copyAttempts: 0, fastAnswers: [], pageExits: 0 };
+export const EMPTY_PROCTOR: Proctor = { fullscreenExits: 0, copyAttempts: 0, fastAnswers: [], pageExits: 0, otherDevice: 0 };
 
 export function parseProctor(raw: string | null | undefined): Proctor {
   if (!raw) return { ...EMPTY_PROCTOR };
@@ -34,6 +35,7 @@ export function parseProctor(raw: string | null | undefined): Proctor {
       copyAttempts: Number(p.copyAttempts) || 0,
       fastAnswers: Array.isArray(p.fastAnswers) ? p.fastAnswers.filter((x: unknown) => Number.isInteger(x)) : [],
       pageExits: Number(p.pageExits) || 0,
+      otherDevice: Number(p.otherDevice) || 0,
       ...(p.closedBy === "time" || p.closedBy === "staff" ? { closedBy: p.closedBy } : {}),
     };
   } catch { return { ...EMPTY_PROCTOR }; }
@@ -49,6 +51,7 @@ export function mergeProctor(a: Proctor, b: Partial<Proctor> | undefined): Proct
     fastAnswers: [...new Set([...a.fastAnswers, ...(b.fastAnswers ?? [])])],
     // counted on the server only: the browser cannot lower or raise it
     pageExits: a.pageExits,
+    otherDevice: a.otherDevice,
   };
 }
 
@@ -60,6 +63,7 @@ export function proctorFlags(p: Proctor, tabSwitches: number, totalQuestions: nu
   if (p.copyAttempts > 0) out.push(`Kopyalama cəhdi: ${p.copyAttempts}×`);
   if (p.fastAnswers.length > 0) out.push(`Çox sürətli cavab (<${FAST_SECONDS} san): ${p.fastAnswers.length}/${totalQuestions} sual`);
   if (p.pageExits > 0) out.push(`İmtahan səhifəsindən çıxma: ${p.pageExits}×`);
+  if (p.otherDevice > 0) out.push(`Başqa cihazdan açma cəhdi: ${p.otherDevice}×`);
   if (p.closedBy) out.push(closedLabel(p.closedBy));
   return out;
 }

@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { newPassword } from "@/lib/password-rules";
 import { auth, updateSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { users } from "@/lib/schema";
 import { eq } from "drizzle-orm";
 import { logActivity } from "@/lib/activity";
 
-const schema = z.object({ newPassword: z.string().min(6).max(100) });
+const schema = z.object({ newPassword: newPassword });
 
 // The user replaces the one-time password an admin gave them.
 export async function POST(req: NextRequest) {
@@ -16,7 +17,7 @@ export async function POST(req: NextRequest) {
   if (session.user.impersonatedBy) return NextResponse.json({ error: "Admin görünüşündə şifrə dəyişmək olmaz" }, { status: 403 });
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Şifrə ən az 6 simvol olmalıdır" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues.find((i) => i.path.includes("password") || i.path.includes("newPassword"))?.message ?? "Şifrə ən az 8 simvol olmalıdır" }, { status: 400 });
 
   const [user] = await db.select({ password: users.password }).from(users).where(eq(users.id, session.user.id)).limit(1);
   if (!user) return NextResponse.json({ error: "İstifadəçi tapılmadı" }, { status: 404 });

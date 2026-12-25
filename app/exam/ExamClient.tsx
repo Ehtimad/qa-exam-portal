@@ -56,6 +56,8 @@ export default function ExamClient({ session, questions, timeLimitMinutes, secon
   const proctor = useRef<Proctor>({ ...EMPTY_PROCTOR, ...session.proctor, fastAnswers: [...(session.proctor?.fastAnswers ?? [])] });
   const [isFull, setIsFull] = useState(false);
   const [warn, setWarn] = useState("");
+  // the exam is open on another device: this one may only look at the notice
+  const [locked, setLocked] = useState("");
   const shownAt = useRef(Date.now());
 
   const questionOrder = session.questionOrder;
@@ -117,6 +119,19 @@ export default function ExamClient({ session, questions, timeLimitMinutes, secon
     router.refresh();
   }, [router]);
 
+  const lock = useCallback((msg?: string) => {
+    closedRef.current = true;
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    setLocked(msg || "Bu imtahan başqa cihazda açılıb.");
+  }, []);
+
+  // bind the exam to this device on opening (a second device gets the notice)
+  useEffect(() => {
+    fetch("/api/exam/claim", { method: "POST" }).then(async (r) => {
+      if (r.status === 423) lock((await r.json().catch(() => null))?.error);
+    }).catch(() => {});
+  }, [lock]);
+
   // Saves answers and the time used so far, so the exam continues where it stopped.
   const doSave = useCallback(async (left = false) => {
     if (closedRef.current) return;
@@ -128,6 +143,7 @@ export default function ExamClient({ session, questions, timeLimitMinutes, secon
     }).catch(() => null);
     if (!res || left) return;
     const d = await res.json().catch(() => null);
+    if (res.status === 423) { lock(d?.error); return; }
     if (d?.closed) { onClosed(d.attemptId ?? null); return; }
     // keep the clock in step with the server (sleep, a changed computer clock)
     if (typeof d?.secondsLeft === "number") deadline.current = Date.now() + d.secondsLeft * 1000;
@@ -252,6 +268,7 @@ export default function ExamClient({ session, questions, timeLimitMinutes, secon
     }).catch(() => null);
 
     if (!res) { setSubmitError("İnternet bağlantısı yoxdur. Yenidən cəhd edin."); setSubmitting(false); autoSent.current = false; return; }
+    if (res.status === 423) { lock((await res.json().catch(() => null))?.error); return; }
     if (res.status === 409) {
       // already closed on the server (time over or stopped): go to the result
       const d = await fetch("/api/exam/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: saveBody() })
@@ -305,6 +322,16 @@ export default function ExamClient({ session, questions, timeLimitMinutes, secon
     timeDisplay = `${m}:${s}`;
   }
 
+  if (locked) return (
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
+      <div className="card max-w-md text-center">
+        <p className="text-lg font-semibold text-red-700 mb-2">İmtahan başqa cihazda açıqdır</p>
+        <p className="text-sm text-gray-600 mb-4">{locked}</p>
+        <p className="text-xs text-gray-400 mb-4">Bu cəhd müəllimə görünür.</p>
+        <button onClick={() => { router.push("/dashboard"); router.refresh(); }} className="btn-primary">Kabinetə qayıt</button>
+      </div>
+    </div>
+  );
   if (!question) return <div className="p-8 text-center text-gray-500">Suallar yüklənir...</div>;
 
   return (
