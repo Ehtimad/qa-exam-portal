@@ -30,3 +30,9 @@
     @apply bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6;
   }
 }
+
+/* AttemptBreakdown: a counter button shows only the questions of its status */
+.breakdown-list[data-filter="correct"] > [data-status]:not([data-status="correct"]),
+.breakdown-list[data-filter="partial"] > [data-status]:not([data-status="partial"]),
+.breakdown-list[data-filter="wrong"] > [data-status]:not([data-status="wrong"]),
+.breakdown-list[data-filter="unanswered"] > [data-status]:not([data-status="unanswered"]) { display: none; }

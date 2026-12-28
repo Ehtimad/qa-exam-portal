@@ -383,7 +383,7 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
                   onChange={(e) => setForm({ ...form, drawCount: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
                 <p className="text-xs text-gray-500 mt-1">
-                  Hər oxşar qrupdan bir sual seçilir, iki oxşar sual eyni tələbəyə düşmür. Bal həmişə 100 üzərindən hesablanır.
+                  Hər oxşar qrupdan bir sual seçilir, iki oxşar sual eyni tələbəyə düşmür. Bal həmişə 100 üzərindən hesablanır. Sayı dəyişsəniz, yeni say yalnız bundan sonra başlayan tələbələrə düşür; artıq başlamış tələbənin sualları dəyişmir.
                 </p>
               </div>}
               {editExam?.kind !== "graded" && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -400,7 +400,7 @@ export default function ExamsClient({ initialExams, groups, categories = [], stu
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
                 </div>
                 <p className="sm:col-span-2 text-xs text-gray-500 -mt-1">
-                  Tələbə imtahana yalnız bu aralıqda başlaya bilər. Bir qrupa bir neçə imtahan qoymaq olar, hər tələbə hər imtahanı bir dəfə verir.
+                  Tələbə imtahana yalnız bu aralıqda başlaya bilər. Bir qrupa bir neçə imtahan qoymaq olar, hər tələbə hər imtahanı bir dəfə verir. Bitmə boşdursa, imtahan özü bitmir: düzgün cavablar («hamı bitəndən sonra» seçimində) imtahanı deaktiv edəndə açılır.
                 </p>
               </div>}
               <div className="flex items-center gap-4">

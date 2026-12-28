@@ -1,3 +1,4 @@
+import BreakdownFilter from "./BreakdownFilter";
 import { loadAttemptQuestions, scoreRows, countStatuses, type BreakdownAttempt } from "@/lib/attempt-view";
 
 export default async function AttemptBreakdown({ attempt, viewer }: { attempt: BreakdownAttempt; viewer: "student" | "staff" }) {
@@ -8,19 +9,12 @@ export default async function AttemptBreakdown({ attempt, viewer }: { attempt: B
   const c = countStatuses(scored);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2 text-sm">
-        <span className="px-3 py-1 rounded-full bg-green-100 text-green-700 font-medium">✓ Düzgün: {c.correct}</span>
-        {c.partial > 0 && <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-700 font-medium">◐ Qismən: {c.partial}</span>}
-        <span className="px-3 py-1 rounded-full bg-red-100 text-red-600 font-medium">✗ Səhv: {c.wrong}</span>
-        <span className="px-3 py-1 rounded-full bg-gray-100 text-gray-600 font-medium">— Cavablandırılmayıb: {c.unanswered}</span>
-        <span className="px-3 py-1 text-gray-500">cəmi {scored.length} sual</span>
-      </div>
+    <BreakdownFilter counts={c} total={scored.length}>
       {scored.map(({ q, given, earned, status }, idx) => {
         const border = status === "correct" ? "border-l-green-500" : status === "partial" ? "border-l-amber-400" : status === "unanswered" ? "border-l-gray-300" : "border-l-red-400";
         const badge = status === "correct" ? "bg-green-100 text-green-700" : status === "partial" ? "bg-amber-100 text-amber-700" : status === "unanswered" ? "bg-gray-100 text-gray-600" : "bg-red-100 text-red-600";
         return (
-          <div key={q.id} className={`card border-l-4 ${border}`}>
+          <div key={q.id} data-status={status} className={`card border-l-4 ${border}`}>
             <div className="flex items-start justify-between gap-4 mb-3">
               <div className="flex items-start gap-2">
                 <span className="text-sm font-medium text-gray-400 min-w-[1.5rem] sm:min-w-[2rem]">{idx + 1}.</span>
@@ -58,6 +52,6 @@ export default async function AttemptBreakdown({ attempt, viewer }: { attempt: B
           </div>
         );
       })}
-    </div>
+    </BreakdownFilter>
   );
 }
